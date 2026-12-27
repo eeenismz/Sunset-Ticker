@@ -49,6 +49,8 @@
     </div>
     <span id="roomLabel"></span>
   </header>
+  <!-- Only when the phone refuses to keep the screen on (e.g. Low Power Mode) -->
+  <p id="awakeNote" class="awake-note" hidden>The screen may turn off by itself. Check Low Power Mode, then tap anywhere.</p>
 
   <main class="remote">
     <!-- Join: type the 6-digit code from the laptop -->
@@ -142,8 +144,42 @@
           <button id="blackBtn" type="button" class="btn quiet" aria-pressed="false">Black screen: off</button>
           <button id="gridBtn" type="button" class="btn quiet">All pages</button>
         </div>
-        <button id="disconnectBtn" type="button" class="btn quiet">Disconnect</button>
+        <!-- Translate only shows when the feature flag is on (shared/flags.js); then the row has two columns -->
+        <div id="lastRow" class="tools one">
+          <button id="translateBtn" type="button" class="btn quiet" hidden>Translate</button>
+          <button id="disconnectBtn" type="button" class="btn quiet">Disconnect</button>
+        </div>
       </div>
+    </section>
+
+    <!-- Live translation: speak into the phone, read both languages here (translate.js) -->
+    <section id="translateScreen" class="screen" hidden>
+      <div class="grid-head">
+        <h2 class="display"><span class="tilt grad-text">Translate</span></h2>
+        <button id="trBackBtn" type="button" class="btn quiet">Slides</button>
+      </div>
+      <p id="trStatus" class="tr-status" role="status"></p>
+      <form id="trPinForm" class="tr-pin" hidden>
+        <input id="trPin" type="password" autocomplete="off" aria-label="Translation PIN" placeholder="PIN">
+        <button type="submit" class="btn sm">Save</button>
+      </form>
+      <div class="tr-mic">
+        <label for="trMic">Microphone</label>
+        <select id="trMic"><option value="">Automatic</option></select>
+        <span id="trActive" class="tr-small">Not listening</span>
+        <div class="tr-meter" aria-hidden="true"><i id="trLevel"></i></div>
+      </div>
+      <div class="tr-label">You said</div>
+      <div id="trOrig" class="tr-box"><span></span><span class="live"></span></div>
+      <div class="tr-label">Translation</div>
+      <div id="trTrans" class="tr-box big"><span></span><span class="live"></span></div>
+      <p id="trInfo" class="tr-small"></p>
+      <div id="trStart" class="tr-start">
+        <button id="trTh" type="button" class="btn" disabled>Speaking Thai<small>shows English</small></button>
+        <button id="trEn" type="button" class="btn" disabled>Speaking English<small>shows Thai</small></button>
+      </div>
+      <button id="trStop" type="button" class="btn" hidden>Stop</button>
+      <button id="trForget" type="button" class="btn quiet tr-forget" hidden>Forget PIN</button>
     </section>
 
     <!-- Page grid: tap a slide to jump to it; the current one is outlined -->

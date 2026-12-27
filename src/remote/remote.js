@@ -3,6 +3,7 @@
 // The laptop owns the current page. The phone sends commands and shows what the laptop reports.
 import { connectRelay } from '../shared/db.js?v=__V__';
 import { prettyCode, deviceName, startHeartbeat, watchPeer, setDot } from '../shared/room.js?v=__V__';
+import { TRANSLATE } from '../shared/flags.js?v=__V__';
 
 const $ = (id) => document.getElementById(id);
 const SAVED_ROOM = 'sunset-room'; // remembered so the app can rejoin after a reload (auto-resume)
@@ -51,9 +52,9 @@ function setStatus(color) {
 }
 
 function show(screen) {
-  for (const id of ['joinScreen', 'showtimeScreen', 'wrapScreen', 'mainScreen', 'gridScreen']) $(id).hidden = id !== screen;
+  for (const id of ['joinScreen', 'showtimeScreen', 'wrapScreen', 'mainScreen', 'gridScreen', 'translateScreen']) $(id).hidden = id !== screen;
   // The page grid scrolls inside the screen: only then is the layout capped to the viewport (see remote.css)
-  document.querySelector('.remote').classList.toggle('grid-open', screen === 'gridScreen');
+  document.querySelector('.remote').classList.toggle('grid-open', screen === 'gridScreen' || screen === 'translateScreen');
 }
 
 function joinMessage(text, isError) {
@@ -104,6 +105,26 @@ $('gridBtn').addEventListener('click', () => {
   if (cell) cell.btn.scrollIntoView({ block: 'center' }); // open the grid around the current slide
 });
 $('gridBackBtn').addEventListener('click', () => show('mainScreen'));
+
+// ---------- Live translation (feature flag, off by default) ----------
+// Lives in its own file, loaded on the first tap: if it fails, the clicker is not affected.
+let translate = null;
+if (TRANSLATE) {
+  $('translateBtn').hidden = false;
+  $('lastRow').classList.remove('one');
+  $('translateBtn').addEventListener('click', async () => {
+    try {
+      translate = translate || await import('./translate.js?v=__V__');
+    } catch (err) {
+      $('translateBtn').textContent = 'Not available';
+      return;
+    }
+    if (!code) return; // the session ended while it loaded
+    show('translateScreen');
+    translate.open();
+  });
+  $('trBackBtn').addEventListener('click', () => show('mainScreen')); // translation keeps running
+}
 
 // Swipe left = next, swipe right = previous. A mostly vertical move is a scroll, not a swipe.
 let swipeX = null;
@@ -461,7 +482,7 @@ function attach(c) {
 // wrapUp = true shows "That's a wrap" instead (the laptop ended the session).
 function leave(message, wrapUp = false) {
   endDrag();
-  releaseAwake();
+  if (translate) translate.stop();
   stopHeartbeat(); stopPeer(); stopMeta();
   stopHeartbeat = stopPeer = stopMeta = () => {};
   clearInterval(timerTick); timerTick = null;
@@ -479,33 +500,30 @@ function forgetRoom() {
   try { localStorage.removeItem(SAVED_ROOM); } catch (err) { /* ignore */ }
 }
 
-// ---------- Wake lock: the screen stays on while paired ----------
+// ---------- Wake lock: the screen stays on whenever the app is open ----------
 // iOS drops the lock whenever the app goes to the background, so it is asked for again on every return.
-// Unsupported, refused (Low Power Mode) or failed: stay silent, the app works without it.
+// iOS can refuse it (Low Power Mode, or no tap yet after opening the app): a small note shows, and every tap tries again.
 let wakeLock = null;
 let wakeRequesting = false;
 async function keepAwake() {
-  if (!code || wakeLock || wakeRequesting || document.visibilityState !== 'visible') return;
-  if (!('wakeLock' in navigator)) return;
+  if (wakeLock || wakeRequesting || document.visibilityState !== 'visible') return;
+  if (!('wakeLock' in navigator)) { $('awakeNote').hidden = false; return; }
   wakeRequesting = true;
   try {
     const lock = await navigator.wakeLock.request('screen');
     wakeLock = lock;
+    $('awakeNote').hidden = true;
     lock.addEventListener('release', () => {
       if (wakeLock === lock) wakeLock = null;
-      setTimeout(keepAwake, 1000); // the system let go: ask again (keepAwake checks the page is visible and paired)
+      setTimeout(keepAwake, 1000); // the system let go: ask again (keepAwake checks the page is visible)
     });
   } catch (err) {
-    /* refused or unavailable: nothing to show */
+    $('awakeNote').hidden = false;
   } finally {
     wakeRequesting = false;
   }
 }
-function releaseAwake() {
-  const lock = wakeLock;
-  wakeLock = null;
-  if (lock) lock.release().catch(() => {});
-}
+document.addEventListener('pointerup', keepAwake);
 
 // ---------- Return to the app (after the background, the lock screen, or a reload) ----------
 // The room code is saved, so the phone rejoins without a rescan and lands on the laptop's current page
@@ -524,6 +542,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------- Start ----------
 setStatus('grey');
 show('joinScreen');
+keepAwake();
 
 (async () => {
   try {

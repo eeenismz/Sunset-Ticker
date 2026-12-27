@@ -40,6 +40,19 @@ Without the config, the laptop still works keyboard-only.
   4 h browser cache overriding the `no-cache`. Check with `curl -sI …/remote/sw.js`: `cf-cache-status: DYNAMIC`.
 - Phone app features (install, wake lock, service worker) need HTTPS, so test on the deployed URL, not on MAMP over the LAN.
 
+## Live translation (proof of concept, off by default)
+
+The flag is in `src/shared/flags.js`. `./build.sh` keeps it off; `./build.sh --test` builds `dist-test/` with it on,
+for a separate test folder on the server (needs HTTPS for the microphone).
+
+One-time server setup, outside the web root so it can never be downloaded:
+1. `sudo mkdir /var/www/sunset-ticker-private`
+2. `sudo nano /var/www/sunset-ticker-private/config.php`: paste `docs/soniox-config.example.php`, fill in the key and a PIN (6+ characters).
+3. `sudo chown -R www-data:www-data /var/www/sunset-ticker-private && sudo chmod 700 /var/www/sunset-ticker-private`
+
+Limits (top of `src/api/soniox-key.php`): 5 wrong PINs per address in 15 minutes, 10 keys per address in 10 minutes, 60 keys a day.
+Tests: `tests/key-endpoint.sh` and `tests/translate-steps.js` (command at the top of the file).
+
 ## Laptop keys
 
 | Key | Action |

@@ -34,6 +34,10 @@
 - 2026-11-24 Phone Prev/Next is "option C" (Ee's pick from 3 product-designer mockups): a quiet outlined Prev square and a big gradient Next, so the button used ~95% of the time is obvious and a mis-tap on Prev is less likely.
 - 2026-11-25 The M1 test harness runs on `src/` with `?fakedb`, not on `dist/`, so tests never create rooms in the real Firebase database. Check `dist/` with a manual pass before deploying.
 
+- 2026-12-27 Live translation runs phone to Soniox directly (`stt-rt-v6`, `one_way`, SDK 2.7.2 from the CDN); the server only issues single-use temporary keys (60 s to start, 2 h session cap). The real key, PIN and counter are in a private folder outside the web root. The SDK's `PcmMicrophoneSource` (raw 16 kHz PCM, ~29 MB per 15 min) is used instead of its default recorder, because iPhone recordings can be MP4 and Soniox doesn't list MP4 as auto-detected.
+- 2026-12-27 Test copies are built with `./build.sh --test` into `dist-test/`: flag on, and its own cache and saved-room names. On the same domain, the test service worker would otherwise delete the live app's `sunset-remote-*` cache.
+- 2026-12-27 Phone wake lock is held whenever the app is open, not only while paired (Ee's request).
+
 ## Rejected Approaches
 - 2026-11-23 Firebase Hosting (spec's choice): dropped for the droplet, see Decisions.
 - 2026-11-23 Vite (mentioned in the spec as an option): rejected to keep the no-build, plain-JS stack.
@@ -71,3 +75,6 @@
 - 2026-11-25 A PDF.js 4.10 document opened with a shared `worker:` option can be destroyed without ending the worker, because PDF.js only ends workers it created itself. Bump `thumbRun` and drop cached page renders before calling `destroy()`, or the old thumbnail loop renders from a destroyed document.
 - 2026-11-25 `tests/run.sh` takes the test name and query as two separate arguments. A zsh loop with `set -- $t` doesn't split them, so call it once per case.
 - 2026-11-25 iOS saves the Home Screen icon when the shortcut is added. After changing apple-touch-icon, delete the shortcut and add it again to see the new one.
+- 2026-12-27 The Soniox SDK removes the `<end>` marker from `result` tokens and sends a separate `endpoint` event right after; use that event for sentence breaks.
+- 2026-12-27 Headless Chrome blocks AudioContext without a tap: run tests/translate-steps.js with `--autoplay-policy=no-user-gesture-required` plus the fake-mic flags, or no audio flows and the level meter stays at 0.
+- 2026-12-27 Running five or more browser suites at once can make M3 and M5 fail at the join step, because the phone frame gets a fixed 800 ms to load; run them two at a time.

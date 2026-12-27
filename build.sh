@@ -1,8 +1,13 @@
 #!/bin/sh
 # Copies src/ into dist/ (the deploy folder). No compiling, only a copy
 # plus a version stamp so browsers and Cloudflare fetch fresh files after a deploy.
+#   ./build.sh          the live app -> dist/
+#   ./build.sh --test   a test copy with live translation switched on -> dist-test/
 set -e
 cd "$(dirname "$0")"
+
+OUT=dist
+[ "${1:-}" = "--test" ] && OUT=dist-test
 
 V=$(date +%Y%m%d%H%M%S)
 # The real Firebase config is kept out of git; on a fresh clone start from the empty
@@ -12,14 +17,25 @@ if [ ! -f src/shared/firebase-config.js ]; then
   echo "Created src/shared/firebase-config.js from the template: fill it in, then build again."
 fi
 
-rm -rf dist
-mkdir dist
+rm -rf "$OUT"
+mkdir "$OUT"
 # shared/fake-db.js is a local test stand-in for Firebase and never ships; neither does the config template.
-rsync -a --exclude '.DS_Store' --exclude 'shared/fake-db.js' --exclude 'shared/firebase-config.example.js' src/ dist/
+rsync -a --exclude '.DS_Store' --exclude 'shared/fake-db.js' --exclude 'shared/firebase-config.example.js' src/ "$OUT/"
 
 # Source files link with "?v=__V__"; replace the placeholder with this build's stamp.
 # (sed -i '' is the macOS form.)
-find dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' \) \
+find "$OUT" -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' \) \
   -exec sed -i '' "s/__V__/$V/g" {} +
 
-echo "dist/ built (v=$V)"
+# The test copy runs on the same domain as the live app, so it needs its own cache and saved-room names
+# (otherwise its service worker deletes the live app's offline cache) and a name you can tell apart.
+if [ "$OUT" = dist-test ]; then
+  sed -i '' 's/const TRANSLATE_FLAG = false;/const TRANSLATE_FLAG = true;/' "$OUT/shared/flags.js"
+  sed -i '' 's/sunset-remote-/sunset-test-remote-/g' "$OUT/remote/sw.js"
+  sed -i '' "s/'sunset-room'/'sunset-test-room'/" "$OUT/remote/remote.js"
+  sed -i '' -e 's/Sunset Ticker remote/Sunset Ticker TEST/' -e 's/"Ticker"/"Ticker TEST"/' "$OUT/remote/manifest.webmanifest"
+  sed -i '' 's/content="Ticker"/content="Ticker TEST"/' "$OUT/remote/index.html"
+  grep -q 'TRANSLATE_FLAG = true' "$OUT/shared/flags.js" || { echo "Flag not switched on"; exit 1; }
+fi
+
+echo "$OUT/ built (v=$V)"

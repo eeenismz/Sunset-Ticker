@@ -32,7 +32,14 @@ if (wl) {
 T.typeCode('phA', code);
 ok('phone reaches main view', await waitFor(() => T.visible('phA', 'mainScreen')));
 ok('phone shows Page 1 of 60', await waitFor(() => T.text('phA', 'pageLabel') === 'Page 1 of 60'), T.text('phA', 'pageLabel'));
-ok('wake lock asked for on pairing (or the API is absent here)', !wakeSupported || wakeRequests >= 1, { supported: wakeSupported, requests: wakeRequests });
+// The app asks as soon as it opens, before the counter above is in place: held (no note) or asked again on a tap.
+ok('screen kept awake: lock held, or the note is showing', !wakeSupported || phEl('awakeNote').hidden || wakeRequests >= 1, { supported: wakeSupported, requests: wakeRequests, note: !phEl('awakeNote').hidden });
+{
+  const n = wakeRequests, w = phWin();
+  w.document.dispatchEvent(new w.Event('pointerup'));
+  await T.sleep(200);
+  ok('a tap asks again only when the lock is not held', !wakeSupported || (phEl('awakeNote').hidden ? true : wakeRequests > n), { before: n, after: wakeRequests });
+}
 ok('the phone is not on the join screen while paired', !T.visible('phA', 'joinScreen'));
 
 // 2. Gesture lock: computed styles and gesture events.
