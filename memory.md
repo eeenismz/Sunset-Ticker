@@ -37,6 +37,8 @@
 - 2026-12-27 Live translation runs phone to Soniox directly (`stt-rt-v6`, `one_way`, SDK 2.7.2 from the CDN); the server only issues single-use temporary keys (60 s to start, 2 h session cap). The real key, PIN and counter are in a private folder outside the web root. The SDK's `PcmMicrophoneSource` (raw 16 kHz PCM, ~29 MB per 15 min) is used instead of its default recorder, because iPhone recordings can be MP4 and Soniox doesn't list MP4 as auto-detected.
 - 2026-12-27 Test copies are built with `./build.sh --test` into `dist-test/`: flag on, and its own cache and saved-room names. On the same domain, the test service worker would otherwise delete the live app's `sunset-remote-*` cache.
 - 2026-12-27 Phone wake lock is held whenever the app is open, not only while paired (Ee's request).
+- 2026-12-27 Caption design (Ee's choice from 3 concepts in design-system/captions.html): A, Horizon band. Solid night bar, always two lines, sunset line on top, Noto Sans Thai Looped 600 self-hosted. It covers the bottom of the slide (the slide is not shrunk), fades out smoothly after 8 s of silence and fades back in with the next words. Black screen hides it.
+- 2026-12-27 Translation keeps its PIN although the clicker has none: the page is public, anyone can pair a phone with their own laptop page, and each minute costs Soniox credit. Typed once per phone.
 
 ## Rejected Approaches
 - 2026-11-23 Firebase Hosting (spec's choice): dropped for the droplet, see Decisions.
