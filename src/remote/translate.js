@@ -38,7 +38,7 @@ const ERROR_TEXT = {
   no_credit: 'The Soniox account has no credit left.',
   soniox: "Soniox didn't answer the server. Try again in a minute.",
   offline: 'No internet connection. Check the phone and try again.',
-  AudioPermissionError: 'The microphone is blocked. Allow it in the iPhone settings for this app, then try again.',
+  AudioPermissionError: "The microphone is blocked. Allow it in the phone's settings for this app or browser, then try again.",
   AudioDeviceError: 'No microphone found, or another app is using it.',
   AudioUnavailableError: "This browser can't open the microphone. Close the app fully and open it again.",
   AuthError: 'Soniox refused the key. Try again.',
@@ -277,7 +277,7 @@ function start(which) {
   });
   rec.on('result', (r) => { if (mine()) onResult(r); });
   rec.on('endpoint', () => { if (mine()) onEndpoint(); });
-  rec.on('source_muted', () => { if (mine()) say('The iPhone paused the microphone. If it stays quiet, tap Stop and start again.', true); });
+  rec.on('source_muted', () => { if (mine()) say('The phone paused the microphone. If it stays quiet, tap Stop and start again.', true); });
   rec.on('source_unmuted', () => { if (mine() && state === 'live') say('Listening. ' + dir.label + '.'); });
   rec.on('error', (err) => { if (mine()) fail(err); });
   rec.on('finished', () => { if (mine()) finish('Stopped.'); });
