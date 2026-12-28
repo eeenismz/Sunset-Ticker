@@ -37,7 +37,7 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 - [ ] Ee to choose church words for Stage 3: communion (ศีลมหาสนิท or พิธีมหาสนิท), Lord (พระเจ้า or องค์พระผู้เป็นเจ้า)
 - [x] Caption design chosen: A, Horizon band, covers the slide, smooth fade after 8 s of silence (design-system/captions.html) (2026-12-27)
 - [ ] **NEXT SESSION, start here.** Stage 2 (ask Ee for the go-ahead first; then Ee pastes the new rules and uploads dist-test/): Horizon band on the laptop (`caption` node + rules), captions switch and new Translate panel on the phone
-- [ ] With Stage 2: auto-stop for a forgotten microphone (Ee's idea, 2026-12-29; proposed details, confirm with Ee). No recognised words for 5 min: show "Still speaking?" with a 60 s countdown and a Keep listening button, on the slides screen too; new words cancel it; otherwise stop and say why. Count recognised words, not loudness (music and room noise are loud). The 2 h session limit stays as the backstop
+- [ ] With Stage 2: auto-stop for a forgotten microphone (Ee's idea, 2026-12-29; Ee confirmed 5 minutes). No recognised words for 5 min: show "Still speaking?" with a 60 s countdown and a Keep listening button, on the slides screen too; new words cancel it; otherwise stop and say why. Count recognised words, not loudness (music and room noise are loud). The 2 h session limit stays as the backstop
 - [ ] Stage 3: reliability (reconnect, terms.json, error messages, 15-minute run)
 - [ ] After testing: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
 - [x] Phone screen stays awake whenever the app is open (not only while paired), asks again on every tap, shows a note if iOS refuses (2026-12-27)
