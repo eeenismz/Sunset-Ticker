@@ -116,6 +116,11 @@ ok('second start: one_way to Thai, old text cleared', socks[1]?.config?.translat
 socks[1].reply({ tokens: [], error_code: 403, error_type: 'temp_api_key_session_expired', error_message: 'x' });
 ok('time limit: clear message, can start again', await waitFor(() => /time limit/.test(txt('trStatus')) && !el('trStart').hidden), txt('trStatus'));
 
+el('trEn').click();
+await waitFor(() => /Listening/.test(txt('trStatus')));
+socks[socks.length - 1].reply({ tokens: [], error_code: 402, error_type: 'organization_balance_exhausted', error_message: 'x' });
+ok('no credit: the message says so', await waitFor(() => /no credit left/.test(txt('trStatus')) && !el('trStart').hidden), txt('trStatus'));
+
 // Wrong PIN.
 keyAnswer = () => new w.Response('{"error":"bad_pin"}', { status: 403 });
 el('trTh').click();

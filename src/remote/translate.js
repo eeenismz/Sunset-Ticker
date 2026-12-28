@@ -38,6 +38,11 @@ const ERROR_TEXT = {
   no_credit: 'The Soniox account has no credit left.',
   soniox: "Soniox didn't answer the server. Try again in a minute.",
   offline: 'No internet connection. Check the phone and try again.',
+  temp_api_key_session_expired: 'The session reached its time limit. Start again to continue.',
+  organization_balance_exhausted: 'The Soniox account has no credit left. Add credit in the Soniox console.',
+  organization_monthly_budget_exhausted: 'The monthly spending limit of the Soniox account is reached. Raise it in the Soniox console.',
+  project_monthly_budget_exhausted: 'The monthly spending limit of the Soniox project is reached. Raise it in the Soniox console.',
+  limit_exceeded: 'Soniox is busy with too many sessions on this account. Wait a minute and try again.',
   AudioPermissionError: "The microphone is blocked. Allow it in the phone's settings for this app or browser, then try again.",
   AudioDeviceError: 'No microphone found, or another app is using it.',
   AudioUnavailableError: "This browser can't open the microphone. Close the app fully and open it again.",
@@ -47,8 +52,8 @@ const ERROR_TEXT = {
   NetworkError: 'Soniox has a problem right now. Start again in a minute.',
 };
 function errorText(err) {
-  if (err && err.raw && err.raw.error_type === 'temp_api_key_session_expired') return 'The session reached its time limit. Start again to continue.';
-  return ERROR_TEXT[err && err.code] || ERROR_TEXT[err && err.name] || 'Translation stopped. Start again.';
+  const type = err && err.raw && err.raw.error_type; // Soniox's own, more exact reason
+  return ERROR_TEXT[type] || ERROR_TEXT[err && err.code] || ERROR_TEXT[err && err.name] || 'Translation stopped. Start again.';
 }
 function say(text, isError) {
   const el = $('trStatus');
