@@ -72,7 +72,8 @@ ok('active mic name shown', /In use: .+/.test(txt('trActive')), txt('trActive'))
 ok('mic picker filled', el('trMic').options.length > 1, el('trMic').options.length);
 ok('level meter moves', await waitFor(() => !/scaleX\(0(\.0+)?\)/.test(el('trLevel').style.transform)), el('trLevel').style.transform);
 
-const O = (text, is_final) => ({ text, is_final, translation_status: 'original', language: 'th' });
+const spokenAt = Math.round(s.audio / 32) - 1000; // the first word was spoken about 1 s ago (16 kHz, 2 bytes)
+const O = (text, is_final) => ({ text, is_final, translation_status: 'original', language: 'th', start_ms: spokenAt, end_ms: spokenAt + 200 });
 const R = (text, is_final) => ({ text, is_final, translation_status: 'translation', language: 'en', source_language: 'th' });
 s.tokens([O('พระเจ้า', false)]);
 s.tokens([O('พระเจ้า', false), O('ทรงรัก', false), R('God', false)]);
@@ -81,9 +82,9 @@ ok('unfinished text is replaced, not repeated', txt('trOrig') === 'พระเ�
 ok('unfinished part is in the dim span', el('trTrans').children[1].textContent === 'God loves' && el('trTrans').children[0].textContent === '');
 s.tokens([O('ทรงรัก', true), R('God', true), R(' loves', true), { text: '<end>', is_final: true }]);
 ok('final text is solid and appears once', el('trTrans').children[0].textContent === 'God loves\n' && el('trTrans').children[1].textContent === '', txt('trTrans'));
-s.tokens([{ text: 'John 3:16', is_final: true, translation_status: 'none', language: 'en' }]);
+s.tokens([{ text: ' John 3:16', is_final: true, translation_status: 'none', language: 'en' }]);
 ok('English inside Thai speech is shown as is', txt('trTrans') === 'God loves\nJohn 3:16', txt('trTrans'));
-ok('delay figure shown', /first translation after/.test(txt('trInfo')), txt('trInfo'));
+ok('delay measured from the spoken word (about 1 s here)', /delay (0\.[89]|1\.[0-3]) s, average/.test(txt('trInfo')), txt('trInfo'));
 
 // The clicker still works while translating.
 el('trBackBtn').click();

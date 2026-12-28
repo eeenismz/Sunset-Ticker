@@ -8,7 +8,6 @@ const MODEL = 'stt-rt-v6';
 const PIN_KEY = 'sunset-translate-pin';
 const MIC_KEY = 'sunset-translate-mic';
 const KEEP_CHARS = 1500;   // text kept on screen; older text is dropped
-const SPEECH_LEVEL = 0.02; // loudness that counts as "started speaking" for the delay figure
 
 const DIRECTIONS = {
   th: { from: 'th', to: 'en', label: 'Thai to English' },
@@ -158,18 +157,15 @@ if (navigator.mediaDevices) {
 }
 
 // ---------- Level meter ----------
-let heardAt = 0;      // when speech was first heard in this session
-let firstDelay = null;
 let lastPaint = 0;
-let gotSound = false; // any audio at all from the microphone in this session
+let soundFrom = 0;    // when the first audio of this session arrived (0 = none yet)
 function meter(buffer) {
   const pcm = new Int16Array(buffer);
-  gotSound = true;
   let sum = 0;
   for (let i = 0; i < pcm.length; i++) sum += pcm[i] * pcm[i];
   const rms = Math.sqrt(sum / (pcm.length || 1)) / 32768; // 0 (silence) to 1
   const now = performance.now();
-  if (!heardAt && rms > SPEECH_LEVEL) heardAt = now;
+  if (!soundFrom) soundFrom = now - (pcm.length / 16000) * 1000; // the chunk began this much earlier
   if (now - lastPaint > 80) { lastPaint = now; setLevel(rms); }
 }
 function setLevel(rms) {
@@ -191,20 +187,40 @@ function onResult(result) {
     if (!translated) add('orig', t);
     if (translated || asIs) add('trans', t);
   }
-  if (firstDelay === null && heardAt && (text.trans || text.transLive)) {
-    firstDelay = (performance.now() - heardAt) / 1000;
-    showInfo();
-  }
+  measureDelay(result.tokens);
   paint();
+}
+
+// Delay per sentence: from the moment its first word was spoken (Soniox gives each spoken word's position
+// in the audio) to its first translated word. Background noise before the speech doesn't count.
+let spokenMs = null;  // audio position of the current sentence's first word
+let delays = [];      // seconds, one per sentence
+let measured = false; // the current sentence already has its figure
+function measureDelay(tokens) {
+  if (measured || !soundFrom) return;
+  if (spokenMs === null) {
+    const first = tokens.find((t) => t.translation_status === 'original' && typeof t.start_ms === 'number');
+    if (first) spokenMs = first.start_ms;
+  }
+  if (spokenMs === null || !tokens.some((t) => t.translation_status === 'translation')) return;
+  delays.push((performance.now() - soundFrom - spokenMs) / 1000);
+  measured = true;
+  showInfo();
 }
 // The speaker finished a sentence: the next one starts on a new line.
 function onEndpoint() {
   for (const k of ['orig', 'trans']) if (text[k]) text[k] = text[k].trimEnd() + '\n';
+  spokenMs = null;
+  measured = false;
   paint();
 }
 function add(which, t) {
-  if (t.is_final) text[which] = (text[which] + t.text).slice(-KEEP_CHARS);
-  else text[which + 'Live'] += t.text;
+  const live = which + 'Live';
+  // Soniox starts a new sentence with a space: not wanted at the start of a line.
+  const lineStart = !text[live] && (!text[which] || text[which].endsWith('\n'));
+  const word = lineStart ? t.text.trimStart() : t.text;
+  if (t.is_final) text[which] = (text[which] + word).slice(-KEEP_CHARS);
+  else text[live] += word;
 }
 function paint() {
   for (const [id, key] of [['trOrig', 'orig'], ['trTrans', 'trans']]) {
@@ -220,7 +236,10 @@ function showInfo() {
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const parts = [installed ? 'Home Screen app' : 'Browser tab'];
   if (audioCtx) parts.push(Math.round(audioCtx.sampleRate / 1000) + ' kHz');
-  if (firstDelay !== null) parts.push('first translation after ' + firstDelay.toFixed(1) + ' s');
+  if (delays.length) {
+    const avg = delays.reduce((a, b) => a + b, 0) / delays.length;
+    parts.push('delay ' + delays[delays.length - 1].toFixed(1) + ' s, average ' + avg.toFixed(1) + ' s');
+  }
   $('trInfo').textContent = parts.join(' · ');
 }
 
@@ -230,9 +249,10 @@ function start(which) {
   dir = DIRECTIONS[which];
   Object.assign(text, { orig: '', trans: '', origLive: '', transLive: '' });
   paint();
-  heardAt = 0;
-  gotSound = false;
-  firstDelay = null;
+  soundFrom = 0;
+  spokenMs = null;
+  delays = [];
+  measured = false;
   setState('starting');
   say('Starting the microphone…');
   try {
@@ -276,7 +296,7 @@ function start(which) {
     setState('live');
     // "Listening" must not stay up when iOS opened the mic but delivers nothing.
     setTimeout(() => {
-      if (mine() && !gotSound) say('No sound is coming from the microphone. Tap Stop and start again.', true);
+      if (mine() && !soundFrom) say('No sound is coming from the microphone. Tap Stop and start again.', true);
     }, 3000);
     say('Listening. ' + dir.label + '.');
   });

@@ -28,7 +28,8 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 
 ### Live translation captions (branch `feature/live-captions`, flag off by default)
 - [x] Stage 1 code: key endpoint (PIN + rate limit), Translate panel on the phone (Thai/English, mic picker, active mic, level meter), test build `./build.sh --test`; endpoint 15/15, panel 31/31 with a fake mic and a fake Soniox socket (2026-12-27)
-- [ ] Stage 1 on a real iPhone with real Soniox: Home Screen app and Safari tab, both directions (Ee)
+- [x] Real iPhone 15 Pro Max (iOS 27), browser tab, built-in mic, real Soniox: English to Thai works (2026-12-29)
+- [ ] Still to test on the iPhone (Ee): Thai to English, Home Screen app, external mic, delay with the new timer (first try showed 3.8 s with the old, less exact timer; target about 2 s)
 - [x] Caption design chosen: A, Horizon band, covers the slide, smooth fade after 8 s of silence (design-system/captions.html) (2026-12-27)
 - [ ] Stage 2 (starts after Ee confirms Stage 1 on a real phone): Horizon band on the laptop (`caption` node + rules), captions switch and new Translate panel on the phone
 - [ ] Stage 3: reliability (reconnect, terms.json, error messages, 15-minute run)
