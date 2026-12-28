@@ -144,42 +144,77 @@
           <button id="blackBtn" type="button" class="btn quiet" aria-pressed="false">Black screen: off</button>
           <button id="gridBtn" type="button" class="btn quiet">All pages</button>
         </div>
-        <!-- Translate only shows when the feature flag is on (shared/flags.js); then the row has two columns -->
+        <!-- Translator only shows when the feature flag is on (shared/flags.js); then the row has two columns -->
         <div id="lastRow" class="tools one">
-          <button id="translateBtn" type="button" class="btn quiet" hidden>Translate</button>
+          <button id="translatorBtn" type="button" class="btn quiet" hidden>Translator</button>
           <button id="disconnectBtn" type="button" class="btn quiet">Disconnect</button>
         </div>
       </div>
     </section>
 
-    <!-- Live translation: speak into the phone, read both languages here (translate.js) -->
-    <section id="translateScreen" class="screen" hidden>
+    <!-- Translator sheet (flag on): its own screen, so slide swipes never reach it. Prev / Next stay at the bottom. -->
+    <section id="translatorScreen" class="screen" hidden>
       <div class="grid-head">
-        <h2 class="display"><span class="tilt grad-text">Translate</span></h2>
-        <button id="trBackBtn" type="button" class="btn quiet">Slides</button>
+        <h2 class="display"><span class="tilt grad-text">Translator</span></h2>
+        <button id="trBackBtn" type="button" class="btn quiet">Close</button>
       </div>
-      <p id="trStatus" class="tr-status" role="status"></p>
-      <form id="trPinForm" class="tr-pin" hidden>
-        <input id="trPin" type="password" autocomplete="off" aria-label="Translation PIN" placeholder="PIN">
-        <button type="submit" class="btn sm">Save</button>
-      </form>
-      <div class="tr-mic">
-        <label for="trMic">Microphone</label>
-        <select id="trMic"><option value="">Automatic</option></select>
-        <span id="trActive" class="tr-small">Not listening</span>
-        <div class="tr-meter" aria-hidden="true"><i id="trLevel"></i></div>
+      <!-- No translator yet -->
+      <div id="trNone" class="tr-panel" hidden>
+        <div class="tr-card"><b>No translator yet</b><span>Their code appears on the laptop screen, where everyone can see it.</span></div>
+        <button id="trShowBtn" type="button" class="btn">Show translator QR</button>
       </div>
-      <div class="tr-label">You said</div>
-      <div id="trOrig" class="tr-box"><span></span><span class="live"></span></div>
-      <div class="tr-label">Translation</div>
-      <div id="trTrans" class="tr-box big"><span></span><span class="live"></span></div>
-      <p id="trInfo" class="tr-small"></p>
-      <div id="trStart" class="tr-start">
-        <button id="trTh" type="button" class="btn" disabled>Speaking Thai<small>shows English</small></button>
-        <button id="trEn" type="button" class="btn" disabled>Speaking English<small>shows Thai</small></button>
+      <!-- Preview: slide to confirm -->
+      <div id="trPreview" class="tr-panel" hidden>
+        <p class="tr-label">The screen will look like this</p>
+        <!-- Small picture of the laptop: the current slide on the left, the code column on the right -->
+        <div class="tr-mock"><div class="tr-mock-in">
+          <div class="tr-mock-slide"><img id="trMockImg" alt="Current slide" hidden></div>
+          <div class="tr-mock-col">
+            <b>Translator sign-in</b>
+            <svg viewBox="0 0 21 21" aria-hidden="true"><path fill="#fff" d="M0 0h21v21H0z"/><path fill="#000" fill-rule="evenodd" d="M2 2h6v6H2zM3 3v4h4V3zM4 4h2v2H4zM13 2h6v6h-6zM14 3v4h4V3zM15 4h2v2h-2zM2 13h6v6H2zM3 14v4h4v-4zM4 15h2v2H4zM10 2h1v3h-1zM9 6h2v2H9zM2 10h3v1H2zM7 10h3v2H7zM12 10h2v1h-2zM16 10h3v2h-3zM10 13h2v2h-2zM14 13h1v3h-1zM17 14h2v2h-2zM11 17h3v2h-3zM16 18h2v1h-2z"/></svg>
+            <span>Everyone else: no need to scan</span>
+          </div>
+        </div></div>
+        <p class="tr-tag">Everyone will see the code. It goes away after 90 seconds.</p>
+        <div id="trSlider" class="tr-slider">
+          <button id="trThumb" type="button" class="tr-thumb" aria-label="Slide to show the translator code. Keyboard: press Enter.">&#8250;</button>
+          <span id="trSliderText">Slide to show on screen</span>
+        </div>
+        <button id="trAltBtn" type="button" class="btn quiet">Can't slide? Tap twice here</button>
       </div>
-      <button id="trStop" type="button" class="btn" hidden>Stop</button>
-      <button id="trForget" type="button" class="btn quiet tr-forget" hidden>Forget PIN</button>
+      <!-- Code is on the laptop screen -->
+      <div id="trShowing" class="tr-panel" hidden>
+        <div class="tr-card live" role="status"><b>Code is on the screen</b><span id="trLeft">Ask your translator to scan it.</span></div>
+        <button id="trHideBtn" type="button" class="btn">Hide code</button>
+        <p class="tr-tag">Next and Prev still work. The slide is shown smaller beside the code.</p>
+      </div>
+      <!-- Translator is in and answering -->
+      <div id="trReady" class="tr-panel" hidden>
+        <div class="tr-card live" role="status"><b>Translator is ready</b><span>Their phone is connected.</span></div>
+      </div>
+      <!-- Translator's phone has gone quiet -->
+      <div id="trLost" class="tr-panel" hidden>
+        <div class="tr-card bad" role="alert"><b>Translator is not answering</b><span>Their phone may be locked, offline or out of battery. Ask them to open the page again, or remove them and invite someone else.</span></div>
+      </div>
+      <div id="trRemoveRow" class="tr-remove" hidden>
+        <button id="trRemoveBtn" type="button" class="btn quiet">Remove translator</button>
+        <div id="trRemoveConfirm" class="reset-confirm" hidden>
+          <span>Remove the translator? They lose access.</span>
+          <div class="reset-btns">
+            <button id="trRemoveYes" type="button" class="btn sm">Remove</button>
+            <button id="trRemoveNo" type="button" class="btn quiet">Keep</button>
+          </div>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="nav">
+          <button id="trPrevBtn" class="btn nav-btn prev-btn" type="button" aria-label="Previous slide" disabled>
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Prev</span></button>
+          <button id="trNextBtn" class="btn nav-btn next-btn" type="button" aria-label="Next slide">Next
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
     </section>
 
     <!-- Page grid: tap a slide to jump to it; the current one is outlined -->

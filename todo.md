@@ -30,14 +30,18 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 - [x] Stage 1 code: key endpoint (PIN + rate limit), Translate panel on the phone (Thai/English, mic picker, active mic, level meter), test build `./build.sh --test`; endpoint 15/15, panel 31/31 with a fake mic and a fake Soniox socket (2026-12-27)
 - [x] Real iPhone 15 Pro Max (iOS 27), browser tab, built-in mic, real Soniox: English to Thai works (2026-12-29)
 - [x] Real iPhone, browser tab: Thai to English works too (2026-12-29)
-- [x] Room code digits no longer slide out of their boxes on iPhone: fixed and tested in desktop Chrome (tests/code-field-steps.js), not yet seen on the iPhone. The live app still has this bug (2026-12-29)
+- [x] Room code digits no longer slide out of their boxes on iPhone: fixed and tested in desktop Chrome (tests/code-field-steps.js), on `main` and pushed, `dist/` built. Not yet uploaded or seen on the iPhone (2026-12-29)
 - [x] Live database rules checked with a throwaway room: 10/10, no `caption` entry yet (2026-12-29)
 - [ ] Still to test on the iPhone (Ee): Home Screen app, external mic, changing slides while translating, average delay with the new timer (target about 2 s)
 - [ ] The server test copy is build 20261229005151, one behind (no room code fix). No need to upload again before Stage 2 is built
 - [ ] Ee to choose church words for Stage 3: communion (ศีลมหาสนิท or พิธีมหาสนิท), Lord (พระเจ้า or องค์พระผู้เป็นเจ้า)
-- [x] Caption design chosen: A, Horizon band, covers the slide, smooth fade after 8 s of silence (design-system/captions.html) (2026-12-27)
-- [ ] **NEXT SESSION, start here.** Stage 2 (ask Ee for the go-ahead first; then Ee pastes the new rules and uploads dist-test/): Horizon band on the laptop (`caption` node + rules), captions switch and new Translate panel on the phone
-- [ ] With Stage 2: auto-stop for a forgotten microphone (Ee's idea, 2026-12-29; Ee confirmed 5 minutes). No recognised words for 5 min: show "Still speaking?" with a 60 s countdown and a Keep listening button, on the slides screen too; new words cancel it; otherwise stop and say why. Count recognised words, not loudness (music and room noise are loud). The 2 h session limit stays as the backstop
+- [x] New design approved by Ee, replaces the Horizon band over the slide (design-system/captions-v2.html): captions get their own strip under a smaller slide, a second person translates on their own phone, bigger ticker QR (2026-12-29)
+
+#### Stage 2, three milestones (Ee's OK needed before each one)
+- [x] **Milestone 1: the translator can join.** Bigger ticker QR titled "Control the slides"; translator QR beside the slide, shown from the ticker's phone (preview, slide to confirm, Hide, Remove, 90 s limit); translator page with PIN and Forgot PIN (new PIN to Ee's Telegram); PIN service; database rules written. Browser tests 243/243, server tests 80/80, real PIN service end to end 11/11, all local (2026-12-29)
+- [ ] **Milestone 2: captions on the laptop.** Strip under the slide, on/off from the ticker's phone, words fade after 8 s of silence, black screen hides all; translator's ready, live and stopped screens; rewrite tests/translate-steps.js (fails since the old phone screen was removed)
+- [ ] **Milestone 3: safety and test build.** "Still speaking?" after 5 minutes without recognised words (60 s countdown, Keep listening, then stop and say why), full test run, tech review, new dist-test/
+- [ ] Ee, before testing on the server: add telegram_bot_token and telegram_chat_id to the private config.php; paste the new database.rules.json into Firebase (wait until Claude says it is ready). The new rules are not tested on real Firebase yet
 - [ ] Stage 3: reliability (reconnect, terms.json, error messages, 15-minute run)
 - [ ] After testing: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
 - [x] Phone screen stays awake whenever the app is open (not only while paired), asks again on every tap, shows a note if iOS refuses (2026-12-27)

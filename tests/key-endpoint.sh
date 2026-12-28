@@ -3,19 +3,22 @@
 # Usage: tests/key-endpoint.sh      Needs php with curl + pdo_sqlite.
 cd "$(dirname "$0")/.."
 D=$(mktemp -d); fail=0
+# Free ports, so another php -S on this Mac can't answer in our place.
+port() { php -r '$s = stream_socket_server("tcp://127.0.0.1:0"); echo substr(strrchr(stream_socket_get_name($s, false), ":"), 1);'; }
+MOCK=$(port); APP=$(port)
 cat > "$D/mock.php" <<'M'
 <?php
 file_put_contents(__DIR__ . '/last.json', json_encode(['auth' => $_SERVER['HTTP_AUTHORIZATION'] ?? '', 'body' => json_decode(file_get_contents('php://input'), true)]));
 http_response_code(is_file(__DIR__ . '/broke') ? 402 : 201);
 echo is_file(__DIR__ . '/broke') ? '{"error_type":"x"}' : '{"api_key":"temp_test","expires_at":"2030-01-01T00:00:00Z"}';
 M
-conf() { echo "<?php return ['soniox_api_key'=>'REAL_TEST_KEY','pin'=>'$1','soniox_url'=>'http://127.0.0.1:8897/'];" > "$D/config.php"; }
+conf() { echo "<?php return ['soniox_api_key'=>'REAL_TEST_KEY','pin'=>'$1','soniox_url'=>'http://127.0.0.1:$MOCK/'];" > "$D/config.php"; }
 conf 246810
-php -S 127.0.0.1:8897 "$D/mock.php" >/dev/null 2>&1 & A=$!
-SUNSET_CONFIG="$D/config.php" php -S 127.0.0.1:8898 -t src >/dev/null 2>&1 & B=$!
+php -S 127.0.0.1:$MOCK "$D/mock.php" >/dev/null 2>&1 & A=$!
+SUNSET_CONFIG="$D/config.php" php -S 127.0.0.1:$APP -t src >/dev/null 2>&1 & B=$!
 trap 'kill $A $B 2>/dev/null; rm -rf "$D"' EXIT
 sleep 1
-U=http://127.0.0.1:8898/api/soniox-key.php
+U=http://127.0.0.1:$APP/api/soniox-key.php
 post() { curl -s -w ' %{http_code}' -H 'Content-Type: application/json' -H "CF-Connecting-IP: $2" -d "{\"pin\":\"$1\"}" $U; }
 check() { case "$2" in *"$3"*) echo "ok   $1";; *) echo "FAIL $1: got $2"; fail=1;; esac; }
 reset() { rm -f "$D"/limits.sqlite*; }

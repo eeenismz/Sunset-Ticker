@@ -576,57 +576,81 @@ html { overflow-x: hidden; }
 .thumb-cell.current .num { color: var(--teal); }
 .thumb-cell:focus-visible { outline: none; box-shadow: var(--focus); }
 
-/* ---------- Live translation (feature flag) ---------- */
+/* ---------- Translator sheet (feature flag) ---------- */
 .tools.one { grid-template-columns: 1fr; }
-#translateBtn { width: 100%; padding: 0 12px; }
-#translateBtn.on { color: var(--teal); box-shadow: inset 0 0 0 2px var(--teal), var(--glow-teal); }
-#translateScreen { gap: 8px; }
-#translateScreen > * { flex-shrink: 0; }
-.tr-status { margin: 0; min-height: 22px; font-size: 16px; line-height: 1.35; color: var(--text-soft); }
-.tr-status.error { padding: 10px 14px; border-radius: var(--r-sm); background: #2a0a1c; border: 1px solid var(--st-red); color: #ffc2c8; }
-.tr-small { margin: 0; font-size: 14px; color: var(--text-dim); }
-.tr-pin { display: flex; gap: 8px; margin: 0; }
-/* 16px or more, or iOS zooms in when the field is tapped */
-.tr-pin input, .tr-mic select {
-  flex: 1;
-  min-width: 0;
-  width: 100%;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+#translatorBtn { width: 100%; padding: 0 12px; }
+#translatorScreen { gap: 12px; }
+#translatorScreen > .tr-panel,
+#translatorScreen > .tr-remove { flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+.tr-panel .btn, .tr-remove .btn { width: 100%; }
+.tr-label { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .04em; color: var(--text-soft); }
+.tr-tag { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-dim); text-align: center; }
+.tr-card {
+  flex: none;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
   background: var(--night-2);
-  color: var(--text);
-  font: 16px var(--font-body);
-}
-.tr-mic select {
-  -webkit-appearance: none;
-  appearance: none;
-  padding-right: 36px;
-  background: var(--night-2) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c4b6ec' stroke-width='3' stroke-linecap='round'><path d='M5 9l7 7 7-7'/></svg>") no-repeat right 14px center / 14px;
-}
-.tr-pin input:focus-visible, .tr-mic select:focus-visible { outline: none; box-shadow: var(--focus); }
-.tr-mic { display: grid; gap: 6px; }
-.tr-mic label, .tr-label { font-size: 14px; font-weight: 700; color: var(--text-soft); }
-.tr-meter { height: 8px; border-radius: var(--r-pill); background: var(--night-2); overflow: hidden; }
-.tr-meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), var(--sun)); transform: scaleX(0); transform-origin: 0 50%; }
-/* The two text boxes share the height that is left and scroll inside themselves */
-#translateScreen > .tr-box {
-  flex: 1 1 0;
-  min-height: 56px;
-  overflow-y: auto;
-  padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--night-2);
-  font-size: 17px;
-  line-height: 1.5;            /* room for Thai marks above and below */
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
-#translateScreen > .tr-box.big { flex-grow: 2; font-size: 22px; font-weight: 600; }
-.tr-box .live { color: var(--text-dim); }
-.tr-start { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tr-start .btn { flex-direction: column; gap: 2px; min-height: 72px; padding: 0 8px; font-size: 20px; letter-spacing: .03em; }
-.tr-start small { font: 600 14px var(--font-body); letter-spacing: 0; text-transform: none; }
-.tr-forget { min-height: 44px !important; }
+.tr-card b { display: block; font-size: 20px; }
+.tr-card span { font-size: 15px; color: var(--text-soft); }
+.tr-card.live { border-color: var(--teal); background: #06262b; }
+.tr-card.bad { border-color: var(--st-red); background: #2a0a1c; }
+/* Mock of the laptop panel: what the projector will show */
+/* 16:9 by padding, not aspect-ratio: iPhone squeezes aspect-ratio boxes in a flex column */
+.tr-mock { position: relative; width: 84%; margin: 0 auto; border: 1px solid rgba(255, 244, 240, .35); border-radius: 8px; overflow: hidden; background: #000; }
+.tr-mock::before { content: ""; display: block; padding-top: 56.25%; }
+.tr-mock-in { position: absolute; inset: 0; display: flex; }
+.tr-mock-slide { width: 70%; height: 100%; }
+.tr-mock-slide img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.tr-mock-slide img[hidden] { display: none; }
+.tr-mock-col { width: 30%; box-sizing: border-box; padding: 6px; border-left: 2px solid #ff8a3d; background: #0a0720; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.tr-mock-col b { width: 100%; padding: 4px 0; border-radius: 4px; background: #ff8a3d; color: #1a0830; font: 400 13px/1.1 var(--font-display); text-transform: uppercase; }
+.tr-mock-col svg { width: 54px; height: 54px; border-radius: 4px; }
+.tr-mock-col span { font-size: 9px; line-height: 1.25; }
+/* Slide to show: a pill track with a round thumb. The thumb is a button, so a keyboard can use it. */
+.tr-slider {
+  position: relative;
+  flex: none;
+  height: 64px;
+  border-radius: 99px;
+  background: var(--night-2);
+  border: 2px solid var(--orange);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tr-slider > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 56px;
+  font-size: 16px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.tr-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--grad-btn);
+  color: var(--ink);
+  font-size: 30px;
+  line-height: 1;
+  touch-action: none;
+  transition: transform .2s ease;
+}
+.tr-slider.drag .tr-thumb { transition: none; }
+.tr-slider.done { border-color: var(--teal); }
+.tr-thumb:focus-visible { outline: none; box-shadow: var(--focus); }
+.tr-remove { margin-top: auto; }
+.tr-remove .reset-confirm { flex-direction: column; align-items: stretch; }
+.tr-remove .reset-btns { justify-content: flex-end; }

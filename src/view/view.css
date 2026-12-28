@@ -274,10 +274,12 @@ kbd {
   position: absolute;
   z-index: 5;
   left: 50%;
-  top: 46%;
+  top: 50vh;   /* the viewport middle: the left column can be taller than the window, which would move 50% */
   transform: translate(-50%, -50%);
-  width: 430px;
-  padding: 34px 34px 30px;
+  /* QR box grows with the window (and the card with it); the card has room for its title and code */
+  --qr: clamp(260px, min(100vh - 250px, 40vw), 600px);
+  width: max(400px, calc(var(--qr) + 40px));
+  padding: 10px 20px;
   text-align: center;
   border-radius: 30px;
   background: rgba(10, 7, 32, .78);
@@ -286,11 +288,11 @@ kbd {
   box-shadow: 0 30px 80px rgba(0, 0, 0, .55), var(--glow-pink);
 }
 .qr {
-  box-sizing: border-box;   /* size includes the white padding, as in the mockup */
-  width: 252px;
-  height: 252px;
-  margin: 0 auto 22px;
-  padding: 14px;
+  box-sizing: border-box;   /* size includes the white margin, as in the mockup */
+  width: var(--qr, 252px);
+  height: var(--qr, 252px);
+  margin: 0 auto 12px;
+  padding: calc(var(--qr, 252px) * .09);   /* white margin: 9% of the box, so the code still scans */
   background: #fff;
   border-radius: 14px;
 }
@@ -312,24 +314,36 @@ kbd {
   text-transform: uppercase;
   color: var(--text-soft);
 }
+/* Room code beside its label (the label is "Room code" in two lines) */
+.code-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.code-row .label { text-align: right; line-height: 1.3; }
 .code {
   font-family: var(--font-display);
-  font-size: 92px;
+  font-size: calc(var(--qr, 252px) * .18);
   line-height: 1;
   letter-spacing: .1em;
-  margin: 6px 0 4px;
+  margin: 0;
   padding-left: .1em;
   text-shadow: 0 0 22px rgba(25, 227, 208, .55);
+  white-space: nowrap;
 }
 .code.empty { color: var(--text-dim); text-shadow: none; }
-.pair .how { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: var(--text-soft); }
+/* Job line (icon + title + who it is for), as in the mockup */
+.job { display: flex; align-items: center; justify-content: center; gap: .5em; text-align: left; line-height: 1.2; }
+.job svg { flex: none; width: 1.5em; height: 1.5em; }
+.job b, .job-title { display: block; margin: 0; font: 400 1em/1.15 var(--font-display); text-transform: uppercase; letter-spacing: .03em; }
+.job small { display: block; font: 700 .56em/1.35 var(--font-body); }
+.job.ctl { color: var(--teal); }
+.job.ctl small { color: var(--text); }
+.job.tr { color: var(--ink); background: var(--orange); padding: .6em .7em; border-radius: 14px; }
+.pair .job { font-size: clamp(24px, calc(var(--qr) * .08), 30px); margin-bottom: 8px; }
 .status-line {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin-top: 20px;
-  padding-top: 18px;
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
   font-size: 17px;
   color: var(--text);
@@ -499,14 +513,49 @@ kbd {
 
 /* Short laptop windows: smaller QR and code so the whole card still fits */
 @media (max-height: 760px) {
-  .qr { width: 200px; height: 200px; margin-bottom: 16px; }
-  .code { font-size: 72px; }
   /* Left column: smaller logo and tighter gaps so the logo and key list stay on screen */
   .left { gap: 18px; }
   .logo img { width: 64px; height: 64px; border-radius: 16px; }
   .logo h1 { font-size: 72px; }
   .keys { padding-top: 16px; row-gap: 8px; }
 }
+
+/* ---------- Translator column (flag on): the slide keeps 70% of the window, this column the rest ---------- */
+#stage.with-invite #slide { width: 70%; }
+#stage.with-invite #hint { left: 35%; }
+.invite {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 30%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
+  padding: 4vh 2vw 9vh;
+  text-align: center;
+  background: var(--night);
+  border-left: max(2px, .3vw) solid var(--orange);
+  color: var(--text);
+  cursor: none;
+}
+.invite .job { flex-direction: column; text-align: center; font-size: clamp(18px, 1.9vw, 30px); }
+.invite .job svg { width: 2em; height: 2em; }
+.invite-qr {
+  --qr: min(20vw, 46vh);
+  box-sizing: border-box;
+  flex: none;
+  width: var(--qr);
+  height: var(--qr);
+  padding: calc(var(--qr) * .09);
+  background: #fff;
+  border-radius: 14px;
+}
+.invite-qr svg { display: block; width: 100%; height: 100%; }
+.no-scan { margin: 0; font-size: clamp(16px, 1.7vw, 26px); font-weight: 700; line-height: 1.3; }
 
 /* ---------- Presenting ---------- */
 #stage {
@@ -624,12 +673,11 @@ kbd {
   .btn { font-size: 26px; padding: 0 40px; }
   .right { height: 600px; }
   .pair {
+    top: 50%;
     width: calc(100% - 32px);
     max-width: 430px;
     padding: 24px 20px 22px;
   }
-  .qr { width: 200px; height: 200px; margin-bottom: 16px; }
-  .code { font-size: 72px; }
   .moment-card { width: calc(100% - 32px); padding: 32px 24px 28px; border-radius: 26px; }
   .moment-card .display { font-size: 80px; }
   .moment-card .dev { font-size: 22px; }

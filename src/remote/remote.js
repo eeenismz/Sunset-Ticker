@@ -52,9 +52,9 @@ function setStatus(color) {
 }
 
 function show(screen) {
-  for (const id of ['joinScreen', 'showtimeScreen', 'wrapScreen', 'mainScreen', 'gridScreen', 'translateScreen']) $(id).hidden = id !== screen;
+  for (const id of ['joinScreen', 'showtimeScreen', 'wrapScreen', 'mainScreen', 'gridScreen', 'translatorScreen']) $(id).hidden = id !== screen;
   // The page grid scrolls inside the screen: only then is the layout capped to the viewport (see remote.css)
-  document.querySelector('.remote').classList.toggle('grid-open', screen === 'gridScreen' || screen === 'translateScreen');
+  document.querySelector('.remote').classList.toggle('grid-open', screen === 'gridScreen' || screen === 'translatorScreen');
 }
 
 function joinMessage(text, isError) {
@@ -105,26 +105,6 @@ $('gridBtn').addEventListener('click', () => {
   if (cell) cell.btn.scrollIntoView({ block: 'center' }); // open the grid around the current slide
 });
 $('gridBackBtn').addEventListener('click', () => show('mainScreen'));
-
-// ---------- Live translation (feature flag, off by default) ----------
-// Lives in its own file, loaded on the first tap: if it fails, the clicker is not affected.
-let translate = null;
-if (TRANSLATE) {
-  $('translateBtn').hidden = false;
-  $('lastRow').classList.remove('one');
-  $('translateBtn').addEventListener('click', async () => {
-    try {
-      translate = translate || await import('./translate.js?v=__V__');
-    } catch (err) {
-      $('translateBtn').textContent = 'Not available';
-      return;
-    }
-    if (!code) return; // the session ended while it loaded
-    show('translateScreen');
-    translate.open();
-  });
-  $('trBackBtn').addEventListener('click', () => show('mainScreen')); // translation keeps running
-}
 
 // Swipe left = next, swipe right = previous. A mostly vertical move is a scroll, not a swipe.
 let swipeX = null;
@@ -341,7 +321,7 @@ function setImg(img, n) {
 
 // A thumbnail arrived or was removed: update wherever that page is on screen.
 function paintThumb(n) {
-  if (n === page) setImg($('nowImg'), n);
+  if (n === page) { setImg($('nowImg'), n); setImg($('trMockImg'), n); }
   if (n === page + 1) setImg($('nextImg'), n);
   const cell = cells.get(n);
   if (cell) setImg(cell.img, n);
@@ -353,8 +333,10 @@ function renderMain() {
   $('pageLabel').textContent = total ? 'Page ' + page + ' of ' + total : 'Waiting for slides…';
   $('nextPh').textContent = total && page >= total ? 'Last slide' : 'Loading…';
   $('prevBtn').disabled = page <= 1;
+  $('trPrevBtn').disabled = page <= 1; // the translator sheet has its own Prev / Next (same commands)
   $('nextBtn').disabled = !!total && page >= total;
   setImg($('nowImg'), page);
+  setImg($('trMockImg'), page); // the translator sheet's preview
   setImg($('nextImg'), page + 1);
   for (const [n, cell] of cells) cell.btn.classList.toggle('current', n === page);
   renderBlack();
@@ -374,6 +356,158 @@ function resetSlides() {
   renderMain();
   renderTimer();
 }
+
+// ---------- Translator sheet (feature flag, off by default) ----------
+// The translator joins from their own phone (src/translate/). This phone only invites them and watches:
+// Show translator QR, slide to confirm (or tap twice), then the laptop shows the code and the translator joins.
+// The laptop decides everything; this phone shows what the room says.
+const TR_SHOW_MS = 90 * 1000;      // same as the laptop's QR time (view.js INVITE_SHOW_MS)
+const TR_LIFE_MS = 5 * 60 * 1000;  // same as the code's life (view.js INVITE_LIFE_MS)
+const TR_ALT_LABEL = "Can't slide? Tap twice here";
+let trInvite = null;       // rooms/<code>/invite as the laptop wrote it, or null
+let trTranslator = null;   // rooms/<code>/translator, or null
+let trHb = 'grey';         // the translator's heartbeat colour (from watchPeer)
+let trPreview = false;     // the sheet shows the slide-to-confirm step
+let trSince = 0;           // when the current translator appeared (their first heartbeat needs a moment)
+let trWaitTimer = 0;       // waiting for the laptop to answer inviteShow
+let stopTrWatch = () => {};
+
+// Watch the invite, the translator and the translator's heartbeat for this room.
+function attachTranslator(c) {
+  stopTrWatch();
+  const offInvite = relay.on(`rooms/${c}/invite`, (v) => {
+    trInvite = v;
+    if (v && v.showing) { trPreview = false; clearTimeout(trWaitTimer); } // the code is up: the slide step is over
+    renderTranslator();
+  });
+  const offTr = relay.on(`rooms/${c}/translator`, (v) => {
+    if (v && (!trTranslator || trTranslator.uid !== v.uid)) trSince = Date.now();
+    trTranslator = v;
+    if (v) trPreview = false;
+    renderTranslator();
+  });
+  const stopHb = watchPeer(relay, `rooms/${c}/hb/translator`, (color) => { trHb = color; renderTranslator(); });
+  stopTrWatch = () => { offInvite(); offTr(); stopHb(); };
+}
+
+// Which panel the sheet shows. The room's state wins over this phone's own step.
+function trStateName() {
+  // Lost only after 10 s of silence (red), so a short network hiccup doesn't raise an alarm.
+  if (trTranslator) return trHb === 'red' && Date.now() - trSince > 10000 ? 'lost' : 'ready';
+  if (trInvite && trInvite.showing) return 'showing';
+  if (trPreview) return 'preview';
+  return 'none';
+}
+
+// Paints the sheet and the Translator button label (the same button as the old Translate one).
+function renderTranslator() {
+  const st = trStateName();
+  const panels = { none: 'trNone', preview: 'trPreview', showing: 'trShowing', ready: 'trReady', lost: 'trLost' };
+  for (const name of Object.keys(panels)) $(panels[name]).hidden = name !== st;
+  $('trRemoveRow').hidden = !(st === 'ready' || st === 'lost');
+  $('translatorBtn').textContent = st === 'ready' ? 'Translator: ready' : st === 'lost' ? 'Translator: lost' : 'Translator';
+  renderTrLeft();
+}
+
+// "1:12 left": the laptop shows the code for 90 s from when the invite was made (expiresAt minus 5 min).
+function renderTrLeft() {
+  if (!trInvite || !trInvite.showing || typeof trInvite.expiresAt !== 'number') return;
+  const shownUntil = trInvite.expiresAt - TR_LIFE_MS + TR_SHOW_MS;
+  const s = Math.max(0, Math.ceil((shownUntil - (Date.now() + serverOffsetMs)) / 1000));
+  $('trLeft').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left. Ask your translator to scan it.';
+}
+
+// Slide to show: the thumb is dragged to 90% of the track. A short drag does nothing. Enter or Space on the
+// thumb also confirms. The two-tap button is the single-pointer alternative (WCAG 2.5.7).
+const trSlider = $('trSlider');
+const trThumb = $('trThumb');
+let trDragX = null;
+const trTrack = () => trSlider.clientWidth - trThumb.offsetWidth - 8;
+const trSetThumb = (px) => { trThumb.style.transform = `translateX(${px}px)`; };
+function trResetSlider() {
+  trSlider.classList.remove('done', 'drag');
+  $('trSliderText').textContent = 'Slide to show on screen';
+  trSetThumb(0);
+}
+function trConfirm() {
+  if (trSlider.classList.contains('done')) return;
+  trSlider.classList.add('done');
+  trSlider.classList.remove('drag');
+  trSetThumb(trTrack());
+  $('trSliderText').textContent = 'Shown on screen';
+  sendCommand({ type: 'inviteShow' });
+  trPreview = true; // stays on the preview until the laptop answers with the code
+  clearTimeout(trWaitTimer);
+  trWaitTimer = setTimeout(trResetSlider, 6000); // no answer (laptop offline): let them slide again
+}
+trThumb.addEventListener('pointerdown', (e) => {
+  if (trSlider.classList.contains('done')) return;
+  trDragX = e.clientX;
+  trSlider.classList.add('drag');
+  try { trThumb.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer (tests): fine */ }
+});
+trThumb.addEventListener('pointermove', (e) => {
+  if (trDragX !== null) trSetThumb(Math.max(0, Math.min(trTrack(), e.clientX - trDragX)));
+});
+function trDragEnd(e) {
+  if (trDragX === null) return;
+  const moved = e.clientX - trDragX;
+  trDragX = null;
+  if (e.type === 'pointerup' && moved >= trTrack() * 0.9) trConfirm();
+  else { trSlider.classList.remove('drag'); trSetThumb(0); }
+}
+trThumb.addEventListener('pointerup', trDragEnd);
+trThumb.addEventListener('pointercancel', trDragEnd);
+trThumb.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trConfirm(); }
+});
+let trTapArmed = 0;
+$('trAltBtn').addEventListener('click', () => {
+  if (trSlider.classList.contains('done')) return;
+  if (trTapArmed) { // second tap within 3 s
+    clearTimeout(trTapArmed);
+    trTapArmed = 0;
+    $('trAltBtn').textContent = TR_ALT_LABEL;
+    trConfirm();
+    return;
+  }
+  $('trAltBtn').textContent = 'Tap again to show the code';
+  trTapArmed = setTimeout(() => { trTapArmed = 0; $('trAltBtn').textContent = TR_ALT_LABEL; }, 3000);
+});
+
+$('translatorBtn').addEventListener('click', () => {
+  if (!code) return; // the session ended
+  trPreview = false;
+  trResetSlider();
+  $('trRemoveConfirm').hidden = true;
+  show('translatorScreen');
+  renderTranslator();
+});
+$('trBackBtn').addEventListener('click', () => {
+  trPreview = false;
+  $('trRemoveConfirm').hidden = true;
+  show('mainScreen');
+});
+$('trShowBtn').addEventListener('click', () => {
+  trPreview = true;
+  trResetSlider();
+  renderTranslator();
+});
+$('trHideBtn').addEventListener('click', () => {
+  trPreview = false;
+  sendCommand({ type: 'inviteHide' });
+  renderTranslator();
+});
+$('trRemoveBtn').addEventListener('click', () => { $('trRemoveConfirm').hidden = false; });
+$('trRemoveNo').addEventListener('click', () => { $('trRemoveConfirm').hidden = true; });
+$('trRemoveYes').addEventListener('click', () => {
+  $('trRemoveConfirm').hidden = true;
+  sendCommand({ type: 'removeTranslator' });
+});
+$('trPrevBtn').addEventListener('click', () => nav('prev'));
+$('trNextBtn').addEventListener('click', () => nav('next'));
+if (TRANSLATE) $('translatorBtn').hidden = false;
+if (TRANSLATE) $('lastRow').classList.remove('one');
 
 // ---------- Joining ----------
 // resuming = true when rejoining a saved room after a reload: skip the Showtime moment.
@@ -452,8 +586,8 @@ async function join(c, resuming) {
 // Subscribe to everything the phone needs from the room. Runs on join and again on every return to the
 // app: iOS can drop the listeners while the app sleeps, so the old ones are dropped first.
 function attach(c) {
-  stopHeartbeat(); stopPeer(); stopMeta(); stopState(); stopTimer(); stopOffset(); stopThumbs();
-  if (!timerTick) timerTick = setInterval(renderTimer, 500);
+  stopHeartbeat(); stopPeer(); stopMeta(); stopState(); stopTimer(); stopOffset(); stopThumbs(); stopTrWatch();
+  if (!timerTick) timerTick = setInterval(() => { renderTimer(); if (TRANSLATE) renderTranslator(); }, 500);
   stopHeartbeat = startHeartbeat(relay, `rooms/${c}/hb/remote`); // beats at once, then every 2 s
   stopPeer = watchPeer(relay, `rooms/${c}/hb/laptop`, setStatus);
   stopMeta = relay.on(`rooms/${c}/meta`, (meta) => {
@@ -476,13 +610,15 @@ function attach(c) {
     added: (key, url) => { thumbs.set(Number(key), url); paintThumb(Number(key)); },
     removed: (key) => { thumbs.delete(Number(key)); paintThumb(Number(key)); },
   });
+  if (TRANSLATE) attachTranslator(c);
 }
 
 // Back to the join screen, with an optional message explaining why.
 // wrapUp = true shows "That's a wrap" instead (the laptop ended the session).
 function leave(message, wrapUp = false) {
   endDrag();
-  if (translate) translate.stop();
+  stopTrWatch(); stopTrWatch = () => {};
+  trInvite = null; trTranslator = null; trPreview = false; trHb = 'grey';
   stopHeartbeat(); stopPeer(); stopMeta();
   stopHeartbeat = stopPeer = stopMeta = () => {};
   clearInterval(timerTick); timerTick = null;

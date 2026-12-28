@@ -32,10 +32,13 @@ find "$OUT" -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' \) \
 if [ "$OUT" = dist-test ]; then
   sed -i '' 's/const TRANSLATE_FLAG = false;/const TRANSLATE_FLAG = true;/' "$OUT/shared/flags.js"
   sed -i '' 's/sunset-remote-/sunset-test-remote-/g' "$OUT/remote/sw.js"
+  # The translator page keeps its PIN and room on the phone under its own names too.
+  sed -i '' "s/'sunset-translator-/'sunset-test-translator-/g" "$OUT/translate/translate-page.js"
   sed -i '' "s/'sunset-room'/'sunset-test-room'/" "$OUT/remote/remote.js"
   sed -i '' -e 's/Sunset Ticker remote/Sunset Ticker TEST/' -e 's/"Ticker"/"Ticker TEST"/' "$OUT/remote/manifest.webmanifest"
   sed -i '' 's/content="Ticker"/content="Ticker TEST"/' "$OUT/remote/index.html"
   grep -q 'TRANSLATE_FLAG = true' "$OUT/shared/flags.js" || { echo "Flag not switched on"; exit 1; }
+  grep -q 'sunset-test-translator-pin' "$OUT/translate/translate-page.js" || { echo "Translator storage name not renamed"; exit 1; }
 fi
 
 echo "$OUT/ built (v=$V)"

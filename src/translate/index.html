@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Opened from the laptop's translator QR in Safari. viewport-fit=cover + safe-area padding keep content clear of the notch and home bar.
+       No pinch zoom. Inputs are 16px or more so iOS doesn't zoom in when they are tapped. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0a0720">
+  <title>Sunset Ticker translator</title>
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../shared/tokens.css?v=__V__">
+  <link rel="stylesheet" href="translate.css?v=__V__">
+  <script type="module" src="translate-page.js?v=__V__"></script>
+</head>
+<body>
+  <!-- Top bar: connection dot and text, room on the right -->
+  <header class="topbar">
+    <div class="status">
+      <div id="dot" class="dot grey"></div>
+      <span id="statusText">Not joined yet</span>
+    </div>
+    <span id="roomLabel"></span>
+  </header>
+
+  <main class="tr-main">
+    <!-- Translation is off for this build -->
+    <section id="s-unavailable" class="screen" hidden>
+      <h1 id="h-unavailable" class="display" tabindex="-1">Not <span class="grad-text">available</span></h1>
+      <p class="note">Translation isn't available on this page. Ask the ticker person.</p>
+    </section>
+
+    <!-- Scanned the code: join or not -->
+    <section id="s-join" class="screen" hidden>
+      <div class="job tr">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0M12 18v3M8 21h8"/></svg>
+        <div><b>Translator sign-in</b><small>For the translator only</small></div>
+      </div>
+      <h1 id="h-join" class="display" tabindex="-1">You're joining as the <span class="grad-text">translator</span></h1>
+      <p class="note">You will speak into this phone and the words appear on the screen.</p>
+      <div class="actions">
+        <button id="joinBtn" type="button" class="btn">Join as translator</button>
+        <button id="notMeBtn" type="button" class="btn quiet">Not me</button>
+      </div>
+    </section>
+
+    <!-- Translation PIN (not asked again when this phone remembers it) -->
+    <section id="s-pin" class="screen" hidden>
+      <h1 id="h-pin" class="display" tabindex="-1">Translation <span class="grad-text">PIN</span></h1>
+      <p class="note">Type the translation PIN. This phone remembers it.</p>
+      <form id="pinForm" class="pin-form">
+        <label class="sr" for="pinInput">Translation PIN</label>
+        <input id="pinInput" class="pin-input" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="saveBtn" type="submit" class="btn" disabled>Save PIN</button>
+      </form>
+      <p id="pinMsg" class="msg" role="status"></p>
+      <button id="forgotBtn" type="button" class="btn quiet">Forgot PIN?</button>
+    </section>
+
+    <!-- Joined, waiting for the laptop to answer -->
+    <section id="s-checking" class="screen" hidden>
+      <h1 id="h-checking" class="display" tabindex="-1">Checking <span class="grad-text">your place</span></h1>
+      <p class="note">The laptop checks your PIN and the code. This takes a moment.</p>
+    </section>
+
+    <!-- The translator: connected, nothing else to do yet -->
+    <section id="s-ready" class="screen" hidden>
+      <h1 id="h-ready" class="display" tabindex="-1">You're <span class="grad-text">connected</span></h1>
+      <div class="card live" role="status"><b>Translator</b><span>You are the translator for this session. Keep this page open.</span></div>
+    </section>
+
+    <section id="s-expired" class="screen" hidden>
+      <h1 id="h-expired" class="display" tabindex="-1">This code has <span class="grad-text">expired</span></h1>
+      <p class="note">Ask the ticker person to show a new translator code.</p>
+    </section>
+
+    <section id="s-taken" class="screen" hidden>
+      <h1 id="h-taken" class="display" tabindex="-1">Place <span class="grad-text">taken</span></h1>
+      <p class="note">Someone else is already the translator. Ask the ticker person.</p>
+    </section>
+
+    <section id="s-refused" class="screen" hidden>
+      <h1 id="h-refused" class="display" tabindex="-1">Not <span class="grad-text">accepted</span></h1>
+      <p class="note">The laptop could not accept this sign-in.</p>
+      <button id="refusedBtn" type="button" class="btn">Try again</button>
+    </section>
+
+    <section id="s-removed" class="screen" hidden>
+      <h1 id="h-removed" class="display" tabindex="-1">You were <span class="grad-text">removed</span></h1>
+      <p class="note">The ticker person removed you as the translator. You can close this page.</p>
+    </section>
+
+    <section id="s-ended" class="screen" hidden>
+      <h1 id="h-ended" class="display" tabindex="-1">The session <span class="grad-text">ended</span></h1>
+      <p class="note">The laptop ended the session. You can close this page.</p>
+    </section>
+
+    <section id="s-noconn" class="screen" hidden>
+      <h1 id="h-noconn" class="display" tabindex="-1">No <span class="grad-text">connection</span></h1>
+      <p class="note">Check your internet, then try again.</p>
+      <button id="retryBtn" type="button" class="btn">Try again</button>
+    </section>
+
+    <section id="s-notme" class="screen" hidden>
+      <h1 id="h-notme" class="display" tabindex="-1">Not <span class="grad-text">you</span>?</h1>
+      <p class="note">No problem. This code is only for the translator. You can close this page.</p>
+    </section>
+  </main>
+</body>
+</html>

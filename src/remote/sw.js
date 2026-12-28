@@ -9,7 +9,6 @@ const SHELL_PATHS = [
   './',
   './remote.css?v=' + VERSION,
   './remote.js?v=' + VERSION,
-  './translate.js?v=' + VERSION,
   './manifest.webmanifest',
   '../shared/tokens.css?v=' + VERSION,
   '../shared/db.js?v=' + VERSION,

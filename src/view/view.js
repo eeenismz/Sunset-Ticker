@@ -3,6 +3,7 @@
 // commands and sends it the slide state and thumbnails.
 import { connectRelay, useFake } from '../shared/db.js?v=__V__';
 import { newCode, prettyCode, startHeartbeat, watchPeer, setDot, IDLE_MS } from '../shared/room.js?v=__V__';
+import { TRANSLATE } from '../shared/flags.js?v=__V__';
 
 const $ = (id) => document.getElementById(id);
 const startEl = $('start');
@@ -192,7 +193,6 @@ function showPairing() {
   $('fileBtn').classList.add('ghost');
   $('fileBtnText').textContent = 'Choose another PDF';
   $('startNoPhone').hidden = false;
-  $('pairHow').hidden = false;
   $('pairStatus').hidden = false;
   updatePairStatus();
 }
@@ -260,6 +260,7 @@ async function doCreateRoom(r) {
   stopMeta = relay.on(`rooms/${room}/meta`, onMeta);
   listenCommands();   // taps from the phone
   listenLaser();      // the phone's laser pointer
+  if (TRANSLATE) listenTranslator(); // the ticker's translator invite (M7, flag on only)
   publishState(true); // so a phone that joins sees the current page
   startThumbs();      // previews for the phone's grid
   setDot(dotEl, 'grey');
@@ -299,6 +300,7 @@ function phoneLeft() {
   stopPeer();
   stopPeer = () => {};
   hideLaser();
+  cancelInvite(); // the ticker that asked for the code has gone: cancel it (an accepted translator stays)
   setDot(dotEl, 'grey');
   updatePairStatus();
 }
@@ -331,6 +333,7 @@ async function releasePhone() {
 function leaveRoom() {
   stopHeartbeat(); stopPeer(); stopMeta(); stopCmds(); stopLaser();
   stopHeartbeat = stopPeer = stopMeta = stopCmds = stopLaser = () => {};
+  leaveTranslator();
   thumbRun++;         // stops a thumbnail loop still running
   published = null;
   timerArmed = false;
@@ -366,6 +369,13 @@ function resetPairCard() {
 
 // QR code pointing at the phone page with this room, e.g. …/remote/?room=482913
 let qrLib = null;
+async function qrSvg(url) {
+  qrLib = qrLib || (await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm')).default;
+  const qr = qrLib(0, 'M');
+  qr.addData(url);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
 async function renderQr() {
   const code = room;
   const url = new URL('../remote/?room=' + code + (useFake ? '&fakedb' : ''), location.href).href;
@@ -373,12 +383,9 @@ async function renderQr() {
   $('roomCode').classList.remove('empty');
   const qrEl = $('qr');
   try {
-    qrLib = qrLib || (await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm')).default;
-    const qr = qrLib(0, 'M');
-    qr.addData(url);
-    qr.make();
+    const svg = await qrSvg(url);
     if (code !== room) return; // room changed while loading
-    qrEl.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    qrEl.innerHTML = svg;
     qrEl.classList.remove('empty');
   } catch (err) {
     qrEl.textContent = 'QR code unavailable. Type the code in the app.';
@@ -458,6 +465,9 @@ function applyCommand(cmd) {
   // The phone sends the wanted value (on: true/false), so a repeated tap can't toggle back by mistake.
   else if (cmd.type === 'black') { if (typeof cmd.on !== 'boolean' || cmd.on !== black) toggleBlack(); }
   else if (cmd.type === 'resetTimer') resetTimer();
+  else if (cmd.type === 'inviteShow') showInvite();
+  else if (cmd.type === 'inviteHide') cancelInvite();
+  else if (cmd.type === 'removeTranslator') removeTranslator();
 }
 
 // ---------- Timer (M4) ----------
@@ -548,7 +558,8 @@ function pageOrder(total, from) {
 // ---------- Render cache ----------
 function getJob(n) {
   if (!cache.has(n)) {
-    const job = engine.renderPage(pdf, n, window.innerWidth, window.innerHeight);
+    const size = slideSize();
+    const job = engine.renderPage(pdf, n, size.w, size.h);
     job.promise.catch((err) => {
       if (job.cancelled) return;
       console.error('Page ' + n + ' failed to render', err);
@@ -603,16 +614,25 @@ function goTo(n, prefetch = true) {
   }
 }
 
+// The area one slide is drawn in. The translator column (flag on) takes the right 30% while it shows.
+// Milestone 2 takes the caption strip out of the height here too, so every render goes through this function.
+function slideSize() {
+  return { w: Math.round(window.innerWidth * (inviteOn ? 0.7 : 1)), h: window.innerHeight };
+}
+
+// Draw the current slide again at the current slide size (window resize, translator column on or off).
+function relayoutSlide() {
+  if (!pdf) return;
+  gen++;
+  for (const k of [...cache.keys()]) evict(k);
+  goTo(page);
+}
+
 // Window size changes (full screen on/off, projector resolution): render again at the new size.
 let resizeTimer = 0;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    if (!pdf) return;
-    gen++;
-    for (const k of [...cache.keys()]) evict(k);
-    goTo(page);
-  }, 150);
+  resizeTimer = setTimeout(relayoutSlide, 150);
 });
 
 // ---------- Black screen ----------
@@ -621,6 +641,7 @@ window.addEventListener('resize', () => {
 function toggleBlack() {
   black = !black;
   blackEl.classList.toggle('on', black);
+  if (black) hideShowing(); // the translator QR leaves with the black screen (its code lives on until it expires)
   publishState();
 }
 
@@ -698,3 +719,198 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', () => {
   if (pdf && document.visibilityState === 'visible') keepAwake();
 });
+
+// ---------- Translator (M7 Milestone 1, flag on only) ----------
+// The ticker phone asks for a translator code (cmd inviteShow). This laptop owns the invite: it writes
+// rooms/<code>/invite, shows the QR column beside the slide, checks every join with the server, and only
+// then writes rooms/<code>/translator. The translator phone can't read the invite, so the laptop decides.
+const INVITE_SHOW_MS = 90 * 1000;      // the QR column leaves after this (the code itself lives on until it expires)
+const INVITE_LIFE_MS = 5 * 60 * 1000;  // the code works this long (server time), then it is cancelled
+const CHECK_RETRY_MS = [1000, 2000];   // pauses before the 2nd and 3rd try of a server check
+const BAD_PASS_LIMIT = 3;              // after this many refused passes in one invite, a uid is ignored
+// Tests may shorten the timers (window.__sunsetTest = { showMs, lifeMs }). Live code never sets it.
+const timing = () => window.__sunsetTest || {};
+
+let invite = null;          // { token, showing, expiresAt } this laptop wrote, or null
+let inviteOn = false;       // the translator column is on screen
+let translatorUid = null;   // the accepted translator's uid, or null
+let stopTranslator = () => {};
+let showTimer = 0;
+let lifeTimer = 0;
+let badPasses = {};         // uid -> refused passes in the current invite
+const pendingJoins = new Set(); // uids whose join is queued or being handled
+let joinQueue = Promise.resolve();
+
+// 32 lowercase hex characters from the browser's random source.
+function newToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Show or hide the column. Changing it redraws the slide at its new size.
+function setInviteColumn(on) {
+  if (inviteOn === on) return;
+  inviteOn = on;
+  stageEl.classList.toggle('with-invite', on);
+  $('invite').hidden = !on;
+  relayoutSlide();
+}
+
+// Ticker: Show translator QR (after the slide is confirmed). Refused while a translator is already in.
+async function showInvite() {
+  if (!TRANSLATE || !room || !relay || !pdf) return;
+  if (translatorUid) return; // one translator at a time: the ticker offers Remove first
+  clearTimeout(showTimer);
+  clearTimeout(lifeTimer);
+  const token = newToken();
+  const expiresAt = Date.now() + serverOffsetMs + (timing().lifeMs || INVITE_LIFE_MS);
+  invite = { token, showing: true, expiresAt };
+  badPasses = {};
+  // A new code: clear the answers of the old one (joinResult is only read by the phone that asked).
+  relay.update(`rooms/${room}`, { invite, joinResult: null }).catch(() => {});
+  setInviteColumn(true);
+  drawInviteQr(token);
+  showTimer = setTimeout(hideShowing, timing().showMs || INVITE_SHOW_MS);
+  lifeTimer = setTimeout(cancelInvite, timing().lifeMs || INVITE_LIFE_MS);
+}
+
+// The QR column leaves (90 s, or black screen). The code stays valid until expiresAt, so someone already
+// typing the PIN can still finish.
+function hideShowing() {
+  clearTimeout(showTimer);
+  showTimer = 0;
+  setInviteColumn(false);
+  if (invite && invite.showing) {
+    invite.showing = false;
+    if (room && relay) relay.set(`rooms/${room}/invite/showing`, false).catch(() => {});
+  }
+}
+
+// Ticker: Hide, or the code's time is up. The code is cancelled at once.
+function cancelInvite() {
+  clearTimeout(showTimer);
+  clearTimeout(lifeTimer);
+  showTimer = 0;
+  lifeTimer = 0;
+  setInviteColumn(false);
+  if (invite && room && relay) relay.remove(`rooms/${room}/invite`).catch(() => {});
+  invite = null;
+}
+
+async function drawInviteQr(token) {
+  const query = '?room=' + room + '&t=' + token + (useFake ? '&fakedb' + (TRANSLATE ? '&translate' : '') : '');
+  try {
+    const svg = await qrSvg(new URL('../translate/' + query, location.href).href);
+    if (!invite || invite.token !== token) return; // cancelled meanwhile
+    $('inviteQr').innerHTML = svg;
+  } catch (err) {
+    $('inviteQr').textContent = 'QR code unavailable.';
+  }
+}
+
+// Watch the translator node and the joins the phones write (one listener each, for this room).
+function listenTranslator() {
+  stopTranslator();
+  const offT = relay.on(`rooms/${room}/translator`, (t) => { translatorUid = t ? t.uid : null; });
+  const offJ = relay.children(`rooms/${room}/joins`, {
+    added: (uid, j) => queueJoin(uid, j),
+  });
+  stopTranslator = () => { offT(); offJ(); };
+}
+
+function leaveTranslator() {
+  stopTranslator();
+  stopTranslator = () => {};
+  clearTimeout(showTimer);
+  clearTimeout(lifeTimer);
+  showTimer = lifeTimer = 0;
+  invite = null;
+  translatorUid = null;
+  badPasses = {};
+  pendingJoins.clear();
+  setInviteColumn(false);
+}
+
+// Joins are handled one at a time, in arrival order, so two phones with one code can't both be let in.
+// A uid that is already queued is not queued twice (a phone rewriting its join node does nothing new).
+function queueJoin(uid, j) {
+  if (!j || pendingJoins.has(uid)) return;
+  pendingJoins.add(uid);
+  joinQueue = joinQueue
+    .then(() => handleJoin(uid, j))
+    .catch((err) => console.warn('Join failed:', err));
+}
+
+// Decides one join. Order matters: taken first (a second phone with the same code), then the code itself,
+// then the server check. Every outcome writes joinResult before the join node is removed, except acceptance,
+// which writes the translator node instead. joinResult is cleared first so a stale answer is never read again.
+async function handleJoin(uid, j) {
+  const myRoom = room;
+  try {
+    if (!myRoom || !relay) return;
+    relay.remove(`rooms/${myRoom}/joinResult/${uid}`).catch(() => {});
+    if (translatorUid === uid) return await finishJoin(myRoom, uid, null); // already in (e.g. a reload)
+    if (translatorUid) return await finishJoin(myRoom, uid, 'taken');
+    const fresh = invite && j.token === invite.token && Date.now() + serverOffsetMs < invite.expiresAt;
+    if (!fresh) return await finishJoin(myRoom, uid, 'expired');
+    if ((badPasses[uid] || 0) >= BAD_PASS_LIMIT) return await finishJoin(myRoom, uid, 'refused');
+
+    const check = await checkPass(myRoom, uid, j.pass);
+    if (check !== 'ok') {
+      badPasses[uid] = (badPasses[uid] || 0) + 1;
+      return await finishJoin(myRoom, uid, 'refused'); // refused, or the server stayed unreachable
+    }
+    // The check takes a moment: someone may have got in, or the code may have been cancelled meanwhile.
+    if (translatorUid) return await finishJoin(myRoom, uid, 'taken');
+    if (!invite || j.token !== invite.token) return await finishJoin(myRoom, uid, 'expired');
+
+    translatorUid = uid;
+    // Accepted. The old heartbeat, status and caption are cleared in the same write: a later one could erase
+    // what the new translator has already sent.
+    try {
+      await relay.update(`rooms/${myRoom}`, {
+        translator: { uid, name: String(j.name || 'Translator').slice(0, 40) },
+        'hb/translator': null, trStatus: null, caption: null,
+      });
+    } catch (err) {
+      translatorUid = null;
+      return await finishJoin(myRoom, uid, 'refused');
+    }
+    cancelInvite(); // the QR leaves and the code is used up
+    await finishJoin(myRoom, uid, null);
+  } finally {
+    pendingJoins.delete(uid);
+  }
+}
+
+// Writes the answer (if any) for the phone, then removes its join node.
+async function finishJoin(roomCode, uid, result) {
+  if (result) await relay.set(`rooms/${roomCode}/joinResult/${uid}`, result).catch(() => {});
+  else await relay.remove(`rooms/${roomCode}/joinResult/${uid}`).catch(() => {});
+  await relay.remove(`rooms/${roomCode}/joins/${uid}`).catch(() => {});
+}
+
+// Asks the server whether this pass belongs to this room and this phone. Network and server errors are
+// retried; any other answer ends it. 'failed' is treated as refused by the caller.
+async function checkPass(roomCode, uid, pass) {
+  for (let i = 0; i <= CHECK_RETRY_MS.length; i++) {
+    if (i) await sleep(CHECK_RETRY_MS[i - 1]);
+    try {
+      const res = await fetch(new URL('../api/translator.php', location.href), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check', pass: String(pass || ''), room: roomCode, uid }),
+      });
+      if (res.status === 200) return 'ok';
+      if (res.status === 403) return 'refused';
+    } catch (err) { /* network down: try again */ }
+  }
+  return 'failed';
+}
+
+// Ticker: Remove (after its confirm). The translator loses access; their heartbeat and status are cleared too.
+function removeTranslator() {
+  if (!room || !relay || !translatorUid) return;
+  translatorUid = null;
+  relay.update(`rooms/${room}`, { translator: null, 'hb/translator': null, trStatus: null, caption: null, joinResult: null }).catch(() => {});
+}
