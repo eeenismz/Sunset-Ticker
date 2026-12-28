@@ -314,7 +314,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
   position: absolute;
   left: 0;
   top: 0;
-  width: 100%;
+  width: calc(100% + 32px);   /* room for the space after digit 6, or the phone scrolls digit 1 out of view */
   height: 100%;
   margin: 0;
   padding: 0 0 0 calc((var(--cell) - .48em) / 2);   /* first digit centred in box 1 */
