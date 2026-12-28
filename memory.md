@@ -80,3 +80,4 @@
 - 2026-12-27 The Soniox SDK removes the `<end>` marker from `result` tokens and sends a separate `endpoint` event right after; use that event for sentence breaks.
 - 2026-12-27 Headless Chrome blocks AudioContext without a tap: run tests/translate-steps.js with `--autoplay-policy=no-user-gesture-required` plus the fake-mic flags, or no audio flows and the level meter stays at 0.
 - 2026-12-27 Running five or more browser suites at once can make M3 and M5 fail at the join step, because the phone frame gets a fixed 800 ms to load; run them two at a time.
+- 2026-12-29 Room code field: letter-spacing also adds space after the 6th digit, so the text was wider than the field and could scroll sideways, hiding digit 1 (seen on an iPhone, the scrolling reproduced in Chrome). The field is now 32px wider than the boxes.
