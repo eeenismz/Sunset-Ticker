@@ -557,6 +557,62 @@ kbd {
 .invite-qr svg { display: block; width: 100%; height: 100%; }
 .no-scan { margin: 0; font-size: clamp(16px, 1.7vw, 26px); font-weight: 700; line-height: 1.3; }
 
+/* ---------- Caption strip (flag on, switched on by the ticker) ----------
+   The strip owns the bottom of the screen; the slide (and the translator column) use what is left.
+   --strip is the same sum as stripHeight() in view.js: change both together. */
+@font-face {
+  font-family: "Noto Sans Thai Looped"; /* SIL Open Font License, served from src/assets/fonts/ */
+  src: url("../assets/fonts/noto-sans-thai-looped-thai-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "Noto Sans Thai Looped";
+  src: url("../assets/fonts/noto-sans-thai-looped-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD;
+}
+#stage { --cap-font: min(5vh, 3.6vw); --strip: calc(3.6 * var(--cap-font)); }
+.caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--strip);
+  box-sizing: border-box;
+  padding: calc(.34 * var(--cap-font)) 5vw 0;
+  background: var(--night);
+  color: var(--text);
+  font: 600 var(--cap-font)/1.55 "Noto Sans Thai Looped", var(--font-body); /* 1.55 keeps Thai tone marks clear */
+}
+/* The sunset line along the top edge */
+.caption::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: max(2px, .45vh);
+  background: linear-gradient(90deg, var(--sun), var(--orange) 45%, var(--pink));
+}
+/* Exactly two lines, the newest at the bottom; older lines leave at the top */
+.caption-box {
+  height: 3.1em;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.caption-box p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.caption-box i { font-style: normal; color: #b4a7df; }
+.caption-box.quiet { opacity: 0; transition: opacity .6s; } /* fades out slowly, comes back at once */
+#stage.with-captions #slide { height: calc(100% - var(--strip)); }
+#stage.with-captions .invite { bottom: var(--strip); padding: 2vh 2vw; gap: 2vh; }
+#stage.with-captions .invite-qr { --qr: min(20vw, 40vh); }
+#stage.with-captions #hint { bottom: calc(var(--strip) + 24px); }
+
 /* ---------- Presenting ---------- */
 #stage {
   position: fixed;

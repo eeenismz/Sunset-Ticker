@@ -370,6 +370,8 @@ let trHb = 'grey';         // the translator's heartbeat colour (from watchPeer)
 let trPreview = false;     // the sheet shows the slide-to-confirm step
 let trSince = 0;           // when the current translator appeared (their first heartbeat needs a moment)
 let trWaitTimer = 0;       // waiting for the laptop to answer inviteShow
+let trStatus = '';         // what the translator's phone is doing: ready | live | stopped
+let captions = false;      // the laptop's caption strip (state.captions)
 let stopTrWatch = () => {};
 
 // Watch the invite, the translator and the translator's heartbeat for this room.
@@ -387,7 +389,8 @@ function attachTranslator(c) {
     renderTranslator();
   });
   const stopHb = watchPeer(relay, `rooms/${c}/hb/translator`, (color) => { trHb = color; renderTranslator(); });
-  stopTrWatch = () => { offInvite(); offTr(); stopHb(); };
+  const offSt = relay.on(`rooms/${c}/trStatus`, (v) => { trStatus = v ? v.state : ''; renderTranslator(); });
+  stopTrWatch = () => { offInvite(); offTr(); offSt(); stopHb(); };
 }
 
 // Which panel the sheet shows. The room's state wins over this phone's own step.
@@ -399,13 +402,30 @@ function trStateName() {
   return 'none';
 }
 
-// Paints the sheet and the Translator button label (the same button as the old Translate one).
+// While the translator is in: main button label, card title and card text for each thing their phone can be doing.
+const TR_DOING = {
+  ready: ['Translator: ready', 'Translator is ready', "Their phone is connected. They haven't started yet."],
+  live: ['Translator: live', 'Translator is live', 'They are speaking into their phone.'],
+  stopped: ['Translator: stopped', 'Translation stopped', 'It stopped on their phone. They can start it again there.'],
+};
+// Only touch the text when it changes: this runs twice a second, and a screen reader would repeat it.
+function setText(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
+
+// Paints the sheet and the Translator button label.
 function renderTranslator() {
   const st = trStateName();
   const panels = { none: 'trNone', preview: 'trPreview', showing: 'trShowing', ready: 'trReady', lost: 'trLost' };
   for (const name of Object.keys(panels)) $(panels[name]).hidden = name !== st;
   $('trRemoveRow').hidden = !(st === 'ready' || st === 'lost');
-  $('translatorBtn').textContent = st === 'ready' ? 'Translator: ready' : st === 'lost' ? 'Translator: lost' : 'Translator';
+  const doing = TR_DOING[trStatus] || TR_DOING.ready;
+  const label = st === 'ready' ? doing[0] : st === 'lost' ? 'Translator: lost' : 'Translator';
+  setText('translatorBtn', label + (captions ? '\nCaptions on' : trStatus === 'live' && st === 'ready' ? '\nCaptions off' : ''));
+  setText('trReadyTitle', doing[1]);
+  setText('trReadyText', doing[2]);
+  $('trReadyCard').classList.toggle('bad', trStatus === 'stopped');
+  $('trCaptions').hidden = st === 'preview' || st === 'showing';
+  $('trCaptions').setAttribute('aria-checked', String(captions));
+  setText('trCaptionsNote', captions ? 'On. The slide is smaller to make room.' : 'Off. The slide uses the full screen.');
   renderTrLeft();
 }
 
@@ -504,6 +524,8 @@ $('trRemoveYes').addEventListener('click', () => {
   $('trRemoveConfirm').hidden = true;
   sendCommand({ type: 'removeTranslator' });
 });
+// Sends the value it wants, so a repeated tap can't switch back by mistake. The laptop's answer (state) moves the switch.
+$('trCaptions').addEventListener('click', () => sendCommand({ type: 'captions', on: !captions }));
 $('trPrevBtn').addEventListener('click', () => nav('prev'));
 $('trNextBtn').addEventListener('click', () => nav('next'));
 if (TRANSLATE) $('translatorBtn').hidden = false;
@@ -599,7 +621,9 @@ function attach(c) {
   stopState = relay.on(`rooms/${c}/state`, (s) => {
     page = s && s.page ? s.page : 1;
     black = !!(s && s.black);
+    captions = !!(s && s.captions);
     renderMain();
+    if (TRANSLATE) renderTranslator();
   });
   stopTimer = relay.on(`rooms/${c}/timer`, (t) => {
     timerStartAt = t && typeof t.startAt === 'number' ? t.startAt : null;
@@ -618,7 +642,7 @@ function attach(c) {
 function leave(message, wrapUp = false) {
   endDrag();
   stopTrWatch(); stopTrWatch = () => {};
-  trInvite = null; trTranslator = null; trPreview = false; trHb = 'grey';
+  trInvite = null; trTranslator = null; trPreview = false; trHb = 'grey'; trStatus = ''; captions = false;
   stopHeartbeat(); stopPeer(); stopMeta();
   stopHeartbeat = stopPeer = stopMeta = () => {};
   clearInterval(timerTick); timerTick = null;

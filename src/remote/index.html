@@ -190,12 +190,16 @@
       </div>
       <!-- Translator is in and answering -->
       <div id="trReady" class="tr-panel" hidden>
-        <div class="tr-card live" role="status"><b>Translator is ready</b><span>Their phone is connected.</span></div>
+        <div id="trReadyCard" class="tr-card live" role="status"><b id="trReadyTitle">Translator is ready</b><span id="trReadyText">Their phone is connected.</span></div>
       </div>
       <!-- Translator's phone has gone quiet -->
       <div id="trLost" class="tr-panel" hidden>
-        <div class="tr-card bad" role="alert"><b>Translator is not answering</b><span>Their phone may be locked, offline or out of battery. Ask them to open the page again, or remove them and invite someone else.</span></div>
+        <div class="tr-card bad" role="alert"><b>Translator is not answering</b><span>Their phone may be locked, offline or out of battery. Captions have stopped. Ask them to open the page again, or remove them and invite someone else.</span></div>
       </div>
+      <!-- Captions on the laptop: the only thing that makes room for the strip under the slide -->
+      <button id="trCaptions" type="button" class="tr-switch" role="switch" aria-checked="false" hidden>
+        <span><b>Captions on screen</b><small id="trCaptionsNote"></small></span><i aria-hidden="true"></i>
+      </button>
       <div id="trRemoveRow" class="tr-remove" hidden>
         <button id="trRemoveBtn" type="button" class="btn quiet">Remove translator</button>
         <div id="trRemoveConfirm" class="reset-confirm" hidden>

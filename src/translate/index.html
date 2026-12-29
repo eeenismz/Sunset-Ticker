@@ -63,10 +63,43 @@
       <p class="note">The laptop checks your PIN and the code. This takes a moment.</p>
     </section>
 
-    <!-- The translator: connected, nothing else to do yet -->
-    <section id="s-ready" class="screen" hidden>
-      <h1 id="h-ready" class="display" tabindex="-1">You're <span class="grad-text">connected</span></h1>
-      <div class="card live" role="status"><b>Translator</b><span>You are the translator for this session. Keep this page open.</span></div>
+    <!-- The translator is in. The "captions on the screen" card and the mic picker repeat on three screens;
+         translate-page.js fills every copy at once (.cap-title, .cap-note, .mic-select). -->
+    <!-- Ready: pick the language, then Start -->
+    <section id="s-ready" class="screen tight" hidden>
+      <h1 id="h-ready" class="display" tabindex="-1">I will <span class="grad-text">speak</span></h1>
+      <div class="pick" role="group" aria-label="Language you will speak">
+        <button id="pickTh" type="button" aria-pressed="false">Thai<small>screen shows English</small></button>
+        <button id="pickEn" type="button" aria-pressed="false">English<small>screen shows Thai</small></button>
+      </div>
+      <div class="on-screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 14h12M8 21h8"/></svg><div><b class="cap-title"></b><small class="cap-note"></small></div></div>
+      <label class="mic">Mic <select class="mic-select"><option value="">Automatic</option></select></label>
+      <p id="readyNote" class="note small" role="status"></p>
+      <button id="startBtn" type="button" class="btn big push" disabled>Loading&hellip;</button>
+    </section>
+
+    <!-- Live: readable at a glance. The words themselves are on the laptop screen -->
+    <section id="s-live" class="screen tight" hidden>
+      <h1 id="h-live" class="way" tabindex="-1">Thai to English</h1>
+      <p id="liveState" class="state" role="status">Starting the microphone&hellip;</p>
+      <div id="vu" class="vu" aria-hidden="true"></div>
+      <p id="heard" class="heard"></p>
+      <p id="liveNote" class="note small" role="status"></p>
+      <div class="on-screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 14h12M8 21h8"/></svg><div><b class="cap-title"></b><small class="cap-note"></small></div></div>
+      <p class="latest" aria-label="Latest translation"><span id="latest"></span></p>
+      <label class="mic">Mic <select class="mic-select"><option value="">Automatic</option></select></label>
+      <button id="stopBtn" type="button" class="btn big stopper push">Stop</button>
+    </section>
+
+    <!-- Stopped by a problem: what happened, what to do, and one button -->
+    <section id="s-stopped" class="screen tight" hidden>
+      <h1 id="h-stopped" class="display" tabindex="-1">Translation <span class="grad-text">stopped</span></h1>
+      <div class="card bad" role="alert"><span id="stopReason"></span></div>
+      <p class="way"></p>
+      <div class="on-screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 14h12M8 21h8"/></svg><div><b class="cap-title"></b><small class="cap-note"></small></div></div>
+      <label class="mic">Mic <select class="mic-select"><option value="">Automatic</option></select></label>
+      <button id="againBtn" type="button" class="btn big push">Start again</button>
+      <button id="changeBtn" type="button" class="btn quiet">Change language</button>
     </section>
 
     <section id="s-expired" class="screen" hidden>

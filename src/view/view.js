@@ -341,6 +341,7 @@ function leaveRoom() {
   room = null;
   remoteUid = null;
   remoteName = '';
+  setCaptions(false); // after room = null, so nothing is written into the closed room
   setDot(dotEl, 'grey');
   resetPairCard();
 }
@@ -430,7 +431,8 @@ let published = null; // last state written, to skip repeat writes
 function publishState(force) {
   if (!room || !relay) return;
   const s = { page, black };
-  if (!force && published && published.page === s.page && published.black === s.black) return;
+  if (TRANSLATE) s.captions = captionsOn; // only with the flag on: older database rules refuse the extra field
+  if (!force && published && published.page === s.page && published.black === s.black && published.captions === s.captions) return;
   published = s;
   relay.update(`rooms/${room}/state`, s).catch(() => {});
 }
@@ -465,6 +467,7 @@ function applyCommand(cmd) {
   // The phone sends the wanted value (on: true/false), so a repeated tap can't toggle back by mistake.
   else if (cmd.type === 'black') { if (typeof cmd.on !== 'boolean' || cmd.on !== black) toggleBlack(); }
   else if (cmd.type === 'resetTimer') resetTimer();
+  else if (cmd.type === 'captions') setCaptions(cmd.on);
   else if (cmd.type === 'inviteShow') showInvite();
   else if (cmd.type === 'inviteHide') cancelInvite();
   else if (cmd.type === 'removeTranslator') removeTranslator();
@@ -614,13 +617,20 @@ function goTo(n, prefetch = true) {
   }
 }
 
-// The area one slide is drawn in. The translator column (flag on) takes the right 30% while it shows.
-// Milestone 2 takes the caption strip out of the height here too, so every render goes through this function.
+// The area one slide is drawn in. The translator column (flag on) takes the right 30% while it shows,
+// and the caption strip takes the bottom while captions are switched on.
 function slideSize() {
-  return { w: Math.round(window.innerWidth * (inviteOn ? 0.7 : 1)), h: window.innerHeight };
+  return {
+    w: Math.round(window.innerWidth * (inviteOn ? 0.7 : 1)),
+    h: Math.floor(window.innerHeight - (captionsOn ? stripHeight() : 0)),
+  };
+}
+// Two caption lines plus padding. The same sum as --strip in view.css: change both together.
+function stripHeight() {
+  return 3.6 * Math.min(0.05 * window.innerHeight, 0.036 * window.innerWidth);
 }
 
-// Draw the current slide again at the current slide size (window resize, translator column on or off).
+// Draw the current slide again at the current slide size (window resize, translator column or caption strip on or off).
 function relayoutSlide() {
   if (!pdf) return;
   gen++;
@@ -808,14 +818,15 @@ async function drawInviteQr(token) {
   }
 }
 
-// Watch the translator node and the joins the phones write (one listener each, for this room).
+// Watch the translator node, the caption and the joins the phones write (one listener each, for this room).
 function listenTranslator() {
   stopTranslator();
+  const offC = relay.on(`rooms/${room}/caption`, onCaption);
   const offT = relay.on(`rooms/${room}/translator`, (t) => { translatorUid = t ? t.uid : null; });
   const offJ = relay.children(`rooms/${room}/joins`, {
     added: (uid, j) => queueJoin(uid, j),
   });
-  stopTranslator = () => { offT(); offJ(); };
+  stopTranslator = () => { offT(); offJ(); offC(); };
 }
 
 function leaveTranslator() {
@@ -829,6 +840,7 @@ function leaveTranslator() {
   badPasses = {};
   pendingJoins.clear();
   setInviteColumn(false);
+  onCaption(null);
 }
 
 // Joins are handled one at a time, in arrival order, so two phones with one code can't both be let in.
@@ -913,4 +925,34 @@ function removeTranslator() {
   if (!room || !relay || !translatorUid) return;
   translatorUid = null;
   relay.update(`rooms/${room}`, { translator: null, 'hb/translator': null, trStatus: null, caption: null, joinResult: null }).catch(() => {});
+}
+
+// ---------- Captions (M7 Milestone 2, flag on only) ----------
+// The ticker switches the strip on and off (cmd captions). Only that switch changes the slide's size: during a
+// pause the strip stays and just the words fade. The accepted translator's phone writes rooms/<code>/caption.
+const QUIET_MS = 8000; // no new words for this long: the words fade
+let captionsOn = false;
+let quietTimer = 0;
+
+function setCaptions(on) {
+  if (!TRANSLATE || typeof on !== 'boolean' || on === captionsOn) return;
+  captionsOn = on;
+  stageEl.classList.toggle('with-captions', on);
+  $('caption').hidden = !on;
+  hideLaser(); // the slide moves: the dot would point at the wrong place
+  relayoutSlide();
+  publishState();
+}
+
+// c = { text, live, lang, n }, or null when the translator is removed or replaced.
+function onCaption(c) {
+  const box = $('captionBox');
+  clearTimeout(quietTimer);
+  $('captionText').textContent = c ? c.text : '';
+  $('captionLive').textContent = c ? c.live : '';
+  if (!c) return;
+  box.lang = c.lang;
+  box.classList.remove('quiet');
+  quietTimer = setTimeout(() => box.classList.add('quiet'), timing().quietMs || QUIET_MS);
+  activity(); // someone is speaking: the 2 h idle end must not close the session
 }
