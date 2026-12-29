@@ -47,7 +47,7 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 - [x] Speed test in the test build: Normal / Faster (Soniox low-delay settings) on the translator's Ready screen, typical and slowest delay after Stop, captions sent up to 8 times a second instead of 4; `soniox_region` in the server config for the Japan servers (US until set). Speed checks 8/8, key endpoint 18/18, older tests pass (2026-12-29)
 - [ ] Ee: upload the new dist-test/, read the same Thai text about 2 minutes in Normal and in Faster, send both results; then keep the better one and remove the choice
 - [x] Japan region approved and project made (Ee, 2026-12-30)
-- [ ] Ee: upload the newest dist-test/, then set the Japan key and `soniox_region` => 'jp' in config.php, and compare the delay with the US
+- [ ] Ee: upload the newest dist-test/, then set the Japan key and `soniox_region` => 'jp' in config.php (no US comparison needed, Ee 2026-12-30)
 
 #### Stage 3, three milestones (Ee's OK needed before each one)
 - [x] **Milestone 1: automatic reconnect and clear messages.** A dropped connection repairs itself (same Soniox session for about 20 s, then a new one, up to about 60 s of trying); "Tap to continue" after a phone lock or call when the phone gives no sound; clear reasons when it stops. Tested on this Mac with a made-up Soniox: drops of 5, 30 and 90 s, lock, Stop while reconnecting 28/28; three bugs found by QA fixed, with tests 6/6; older translator tests pass. Not yet tried on a real iPhone (2026-12-30)
