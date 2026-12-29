@@ -34,31 +34,7 @@ T.openTranslator('trPh', '&translate&room=' + code);
 await T.sleep(700);
 
 const w = $('trPh').contentWindow;
-let keyAnswer = () => json(w, 200, { api_key: 'temp_test' });
-const keyBodies = [];
-const realFetch = w.fetch.bind(w);
-w.fetch = async (u, o) => (String(u).includes('soniox-key') ? (keyBodies.push(JSON.parse(o.body)), keyAnswer()) : realFetch(u, o));
-const socks = [];
-w.WebSocket = class extends w.EventTarget {
-  static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
-  constructor(url, protocols) {
-    super();
-    Object.assign(this, { url, protocols, readyState: 0, audio: 0, config: null, bufferedAmount: 0 });
-    socks.push(this);
-    setTimeout(() => { this.readyState = 1; this.fire('open', new w.Event('open')); }, 30);
-  }
-  fire(type, ev) { if (this['on' + type]) this['on' + type](ev); this.dispatchEvent(ev); }
-  reply(o) { this.fire('message', new w.MessageEvent('message', { data: JSON.stringify(o) })); }
-  tokens(tokens, more = {}) { this.reply({ tokens, final_audio_proc_ms: 0, total_audio_proc_ms: 0, ...more }); }
-  send(d) {
-    if (typeof d !== 'string') { this.audio += d.byteLength; if (d.byteLength === 0) this.tokens([], { finished: true }); return; }
-    if (d === '') { this.tokens([], { finished: true }); return; }
-    const m = JSON.parse(d);
-    if (m.model) this.config = m;
-    if (m.type === 'ping') this.reply({ type: 'pong', id: m.id });
-  }
-  close(c = 1000) { if (this.readyState === 3) return; this.readyState = 3; this.fire('close', new w.CloseEvent('close', { code: c, wasClean: true })); }
-};
+const { socks, keyBodies, key } = T.stubSoniox('trPh');
 const sock = () => socks[socks.length - 1];
 const O = (text, is_final, language = 'th') => ({ text, is_final, translation_status: 'original', language, start_ms: 0, end_ms: 200 });
 const R = (text, is_final, language = 'en') => ({ text, is_final, translation_status: 'translation', language });
@@ -189,10 +165,10 @@ el('againBtn').click();
 ok('Start again: live, same language', await waitFor(() => vis('live') && /^Listening/.test(el('liveState').textContent) && sock().config?.translation.target_language === 'th'));
 sock().reply({ tokens: [], error_code: 402, error_type: 'organization_balance_exhausted', error_message: 'x' });
 ok('no credit: the message says so', await waitFor(() => vis('stopped') && /no credit left/.test(el('stopReason').textContent)));
-keyAnswer = () => json(w, 403, { error: 'bad_pass' });
+key.answer = () => json(w, 403, { error: 'bad_pass' });
 el('againBtn').click();
 ok('pass ended: says what to do', await waitFor(() => vis('stopped') && /sign-in has ended/.test(el('stopReason').textContent)), el('stopReason').textContent);
-keyAnswer = () => json(w, 200, { api_key: 'temp_test' });
+key.answer = () => json(w, 200, { api_key: 'temp_test' });
 el('changeBtn').click();
 ok('Change language goes back to Ready', vis('ready'));
 

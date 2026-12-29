@@ -370,7 +370,7 @@ let trHb = 'grey';         // the translator's heartbeat colour (from watchPeer)
 let trPreview = false;     // the sheet shows the slide-to-confirm step
 let trSince = 0;           // when the current translator appeared (their first heartbeat needs a moment)
 let trWaitTimer = 0;       // waiting for the laptop to answer inviteShow
-let trStatus = '';         // what the translator's phone is doing: ready | live | stopped
+let trStatus = '';         // what the translator's phone is doing: ready | live | still | stopped
 let captions = false;      // the laptop's caption strip (state.captions)
 let stopTrWatch = () => {};
 
@@ -406,6 +406,7 @@ function trStateName() {
 const TR_DOING = {
   ready: ['Translator: ready', 'Translator is ready', "Their phone is connected. They haven't started yet."],
   live: ['Translator: live', 'Translator is live', 'They are speaking into their phone.'],
+  still: ['Still speaking?', 'Still speaking?', 'No words for 5 minutes, so their phone is asking. It stops after a minute unless they keep listening.'],
   stopped: ['Translator: stopped', 'Translation stopped', 'It stopped on their phone. They can start it again there.'],
 };
 // Only touch the text when it changes: this runs twice a second, and a screen reader would repeat it.
@@ -420,6 +421,7 @@ function renderTranslator() {
   const doing = TR_DOING[trStatus] || TR_DOING.ready;
   const label = st === 'ready' ? doing[0] : st === 'lost' ? 'Translator: lost' : 'Translator';
   setText('translatorBtn', label + (captions ? '\nCaptions on' : trStatus === 'live' && st === 'ready' ? '\nCaptions off' : ''));
+  $('translatorBtn').classList.toggle('bad', st === 'lost' || (st === 'ready' && trStatus === 'stopped'));
   setText('trReadyTitle', doing[1]);
   setText('trReadyText', doing[2]);
   $('trReadyCard').classList.toggle('bad', trStatus === 'stopped');

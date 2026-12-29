@@ -47,6 +47,36 @@ window.T = {
   key(k) { doc('lap').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); },
   visible: (id, el) => { const e = doc(id).getElementById(el); return !!e && !e.hidden; },
   text: (id, el) => doc(id).getElementById(el)?.textContent.trim(),
+  // Translator frame: a made-up Soniox. Answers our key endpoint and replaces the WebSocket, so nothing leaves this Mac.
+  // Returns { socks, keyBodies, key }: every socket opened, every key request, and key.answer() to change the reply.
+  stubSoniox(id) {
+    const w = $(id).contentWindow;
+    const socks = [], keyBodies = [];
+    const key = { answer: () => new w.Response('{"api_key":"temp_test"}', { status: 200 }) };
+    const realFetch = w.fetch.bind(w);
+    w.fetch = async (u, o) => (String(u).includes('soniox-key') ? (keyBodies.push(JSON.parse(o.body)), key.answer()) : realFetch(u, o));
+    w.WebSocket = class extends w.EventTarget {
+      static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+      constructor(url, protocols) {
+        super();
+        Object.assign(this, { url, protocols, readyState: 0, audio: 0, config: null, bufferedAmount: 0 });
+        socks.push(this);
+        setTimeout(() => { this.readyState = 1; this.fire('open', new w.Event('open')); }, 30);
+      }
+      fire(type, ev) { if (this['on' + type]) this['on' + type](ev); this.dispatchEvent(ev); }
+      reply(o) { this.fire('message', new w.MessageEvent('message', { data: JSON.stringify(o) })); }
+      tokens(tokens, more = {}) { this.reply({ tokens, final_audio_proc_ms: 0, total_audio_proc_ms: 0, ...more }); }
+      send(d) {
+        if (typeof d !== 'string') { this.audio += d.byteLength; if (d.byteLength === 0) this.tokens([], { finished: true }); return; }
+        if (d === '') { this.tokens([], { finished: true }); return; }
+        const m = JSON.parse(d);
+        if (m.model) this.config = m;
+        if (m.type === 'ping') this.reply({ type: 'pong', id: m.id });
+      }
+      close(c = 1000) { if (this.readyState === 3) return; this.readyState = 3; this.fire('close', new w.CloseEvent('close', { code: c, wasClean: true })); }
+    };
+    return { socks, keyBodies, key };
+  },
   sleep,
 };
 </script>

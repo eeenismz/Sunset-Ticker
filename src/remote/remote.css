@@ -579,6 +579,7 @@ html { overflow-x: hidden; }
 /* ---------- Translator sheet (feature flag) ---------- */
 .tools.one { grid-template-columns: 1fr; }
 #translatorBtn { width: 100%; padding: 0 12px; white-space: pre-line; line-height: 1.25; }
+#translatorBtn.bad { color: #ffc2c8; box-shadow: inset 0 0 0 2px var(--st-red); } /* lost or stopped: seen from the slide view */
 #translatorScreen { gap: 12px; }
 #translatorScreen > .tr-panel,
 #translatorScreen > .tr-remove { flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }

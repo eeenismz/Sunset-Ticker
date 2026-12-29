@@ -51,7 +51,8 @@ One-time server setup, outside the web root so it can never be downloaded:
 3. `sudo chown -R www-data:www-data /var/www/sunset-ticker-private && sudo chmod 700 /var/www/sunset-ticker-private`
 
 Limits (top of `src/api/soniox-key.php`): 5 wrong PINs per address in 15 minutes, 10 keys per address in 10 minutes, 60 keys a day.
-Tests: `tests/key-endpoint.sh` and `tests/translate-steps.js` (command at the top of the file).
+Tests: `tests/key-endpoint.sh`, `tests/translator-endpoint.sh`, and in the browser `tests/translate-steps.js`, `caption-fit-steps.js`,
+`still-steps.js`, `m3x-still-steps.js`, `m2-edge-*-steps.js` and `m7-steps.js` (commands at the top of the files).
 
 ## Laptop keys
 

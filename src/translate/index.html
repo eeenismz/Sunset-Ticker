@@ -91,6 +91,15 @@
       <button id="stopBtn" type="button" class="btn big stopper push">Stop</button>
     </section>
 
+    <!-- No words for 5 minutes: only this phone asks. New words, or one tap, keep it going -->
+    <section id="s-still" class="screen tight" role="alertdialog" aria-labelledby="h-still" aria-describedby="stillNote" hidden>
+      <h1 id="h-still" class="display ask" tabindex="-1">Still <span class="grad-text">speaking?</span></h1>
+      <div id="stillCount" class="count" aria-hidden="true">60</div>
+      <p id="stillNote" class="note ask">No words for 5 minutes. Translation stops when this reaches 0.</p>
+      <button id="keepBtn" type="button" class="btn big push">Keep listening</button>
+      <button id="stopNowBtn" type="button" class="btn big stopper">Stop now</button>
+    </section>
+
     <!-- Stopped by a problem: what happened, what to do, and one button -->
     <section id="s-stopped" class="screen tight" hidden>
       <h1 id="h-stopped" class="display" tabindex="-1">Translation <span class="grad-text">stopped</span></h1>

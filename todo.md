@@ -33,15 +33,15 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 - [x] Room code digits no longer slide out of their boxes on iPhone: fixed and tested in desktop Chrome (tests/code-field-steps.js), on `main` and pushed, `dist/` built. Not yet uploaded or seen on the iPhone (2026-12-29)
 - [x] Live database rules checked with a throwaway room: 10/10, no `caption` entry yet (2026-12-29)
 - [ ] Still to test on the iPhone (Ee): Home Screen app, external mic, changing slides while translating, average delay with the new timer (target about 2 s)
-- [ ] The server test copy is build 20261229005151, one behind (no room code fix). No need to upload again before Stage 2 is built
+- [ ] The server test copy is build 20261229005151 (Stage 1): replace it with the new `dist-test/` (Ee)
 - [ ] Ee to choose church words for Stage 3: communion (ศีลมหาสนิท or พิธีมหาสนิท), Lord (พระเจ้า or องค์พระผู้เป็นเจ้า)
 - [x] New design approved by Ee, replaces the Horizon band over the slide (design-system/captions-v2.html): captions get their own strip under a smaller slide, a second person translates on their own phone, bigger ticker QR (2026-12-29)
 
 #### Stage 2, three milestones (Ee's OK needed before each one)
 - [x] **Milestone 1: the translator can join.** Bigger ticker QR titled "Control the slides"; translator QR beside the slide, shown from the ticker's phone (preview, slide to confirm, Hide, Remove, 90 s limit); translator page with PIN and Forgot PIN (new PIN to Ee's Telegram); PIN service; database rules written. Browser tests 243/243, server tests 80/80, real PIN service end to end 11/11, all local (2026-12-29)
 - [x] **Milestone 2: captions on the laptop.** Strip under the slide (82% slide on 16:9), on/off from the ticker's phone, words fade after 8 s of silence, black screen hides all; translator's ready, live and stopped screens; caption font served from our own server. Tested on this Mac with a made-up Soniox: captions 66/66, slide never covered on 16:9 and 4:3 36/36, edge cases 46/46, all older tests pass. Not yet tried on real Firebase or an iPhone (2026-12-29)
-- [ ] **Milestone 3: safety and test build.** "Still speaking?" after 5 minutes without recognised words (60 s countdown, Keep listening, then stop and say why), full test run, tech review, new dist-test/
-- [ ] Ee, before testing on the server: add telegram_bot_token and telegram_chat_id to the private config.php; paste the new database.rules.json into Firebase (wait until Claude says it is ready). The new rules are not tested on real Firebase yet
+- [x] **Milestone 3: safety and test build.** "Still speaking?" after 5 minutes without recognised words (60 s countdown, Keep listening, then stop and say why); lost and stopped shown in red on the ticker's phone; "Laptop not answering" on the translator's phone. Full run on this Mac: browser 436/436, server 80/80; tech review without blockers; `dist-test/` built. Not yet tried on real Firebase, real Telegram or an iPhone (2026-12-29)
+- [ ] Ee, before testing on the server: add telegram_bot_token and telegram_chat_id to the private config.php; paste the new database.rules.json into Firebase (ready since 2026-12-29; only adds to the current rules), then upload dist-test/. Claude checks the rules on real Firebase right after pasting
 - [ ] Stage 3: reliability (reconnect, terms.json, error messages, 15-minute run)
 - [ ] After testing: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
 - [x] Phone screen stays awake whenever the app is open (not only while paired), asks again on every tap, shows a note if iOS refuses (2026-12-27)

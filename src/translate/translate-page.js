@@ -2,7 +2,7 @@
 // translation PIN on this phone, then listens to the microphone and sends the translated words to the room.
 // This page has no slide controls. The laptop decides who gets in; this page shows what the room says.
 import { connectRelay } from '../shared/db.js?v=__V__';
-import { deviceName, prettyCode, startHeartbeat } from '../shared/room.js?v=__V__';
+import { deviceName, prettyCode, startHeartbeat, watchPeer } from '../shared/room.js?v=__V__';
 import { TRANSLATE } from '../shared/flags.js?v=__V__';
 import * as listen from './listen.js?v=__V__';
 
@@ -20,14 +20,15 @@ const roomParam = (params.get('room') || '').replace(/\D/g, '').slice(0, 6);
 const tokenParam = (params.get('t') || '').toLowerCase();
 const tokenOk = /^[0-9a-f]{32}$/.test(tokenParam); // the invite token the laptop put in the QR
 
-const SCREENS = ['unavailable', 'join', 'pin', 'checking', 'ready', 'live', 'stopped', 'expired', 'taken', 'refused', 'removed', 'ended', 'noconn', 'notme'];
-const IN_ROOM = ['ready', 'live', 'stopped']; // this phone is the translator
+const SCREENS = ['unavailable', 'join', 'pin', 'checking', 'ready', 'live', 'still', 'stopped', 'expired', 'taken', 'refused', 'removed', 'ended', 'noconn', 'notme'];
+const IN_ROOM = ['ready', 'live', 'still', 'stopped']; // this phone is the translator
 const inRoom = () => IN_ROOM.includes(phase);
 let relay = null;          // the connected relay (Firebase, or the fake one in tests)
 let me = '';              // this phone's uid
 let room = '';            // the room code this page works with
 let phase = '';           // the screen on show
 let online = true;
+let laptopLost = false;   // the laptop has been quiet for 10 s
 let stopWatch = () => {};
 let stopBeat = () => {};
 let stopState = () => {};
@@ -41,7 +42,7 @@ let forgotTimer = 0;
 function showScreen(name) {
   phase = name;
   for (const s of SCREENS) $('s-' + s).hidden = s !== name;
-  if (!inRoom()) { stopBeat(); stopState(); listen.cancel(); } // lost the place: the mic must not stay open
+  if (!inRoom()) { stopBeat(); stopState(); listen.cancel(); clearInterval(liveTimer); } // lost the place: the mic must not stay open
   updateTop();
   $('h-' + name).focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -52,6 +53,7 @@ function updateTop() {
   let text = 'Not joined yet';
   let color = 'grey';
   if (!online) { text = 'No connection'; color = 'red'; }
+  else if (inRoom() && laptopLost) { text = 'Laptop not answering'; color = 'red'; }
   else if (inRoom()) { text = 'Connected'; color = 'green'; }
   $('statusText').textContent = text;
   $('dot').className = 'dot ' + color;
@@ -193,13 +195,20 @@ $('retryBtn').addEventListener('click', () => location.reload());
 async function writeJoin(pass) {
   stopJoinWatch();
   showScreen('checking');
+  // Before the write: offline, Firebase keeps the write waiting without an error, and this phone would hang here.
+  clearTimeout(joinTimer);
+  joinTimer = setTimeout(() => {
+    if (phase === 'checking') { stopJoinWatch(); stopJoinWatch = () => {}; showScreen('noconn'); }
+  }, JOIN_TIMEOUT_MS);
   try {
     await relay.set(`rooms/${room}/joins/${me}`, { token: tokenParam, pass, name: deviceName(), at: relay.TS });
   } catch (err) {
+    clearTimeout(joinTimer);
     // Rules refuse the join once the code has expired or been hidden; a dead connection is another matter.
     showScreen(online ? 'expired' : 'noconn');
     return;
   }
+  if (phase !== 'checking') return; // gave up meanwhile, or already in
   // The laptop removes this join node after it has written the answer. Once it is gone, read the answer.
   // (Acceptance writes no answer: the translator node below tells this phone.)
   const offJoin = relay.on(`rooms/${room}/joins/${me}`, async (j) => {
@@ -219,10 +228,6 @@ async function writeJoin(pass) {
     }
   });
   stopJoinWatch = offJoin;
-  clearTimeout(joinTimer);
-  joinTimer = setTimeout(() => {
-    if (phase === 'checking') { stopJoinWatch(); stopJoinWatch = () => {}; showScreen('noconn'); }
-  }, JOIN_TIMEOUT_MS);
 }
 
 // ---------- Room watch (translator node, laptop state, connection) ----------
@@ -273,10 +278,16 @@ const BARS = 18;                 // level meter bars
 const HEARD_RMS = 0.003;         // about -50 dB: quieter than this counts as silence
 const HEARD_MS = 4000;           // "Not hearing you" after this much silence
 const CAPTION_EVERY_MS = 250;    // at most 4 caption writes a second
+const STILL_MS = 5 * 60 * 1000;  // no recognised words for this long: ask "Still speaking?"
+const COUNT_MS = 60 * 1000;      // no answer in this time: stop, so a forgotten phone doesn't use up credit
+// Tests may shorten the two times above (window.__sunsetTest = { stillMs, countMs }). Live code never sets it.
+const timing = () => window.__sunsetTest || {};
 let lang = store.get(SAVED_LANG) === 'en' ? 'en' : 'th';
 let laptop = { captions: false, black: false }; // from rooms/<code>/state
 let heardAt = 0;                 // when sound or words last came in
-let heardTimer = 0;
+let wordsAt = 0;                 // when words were last recognised (sound alone, like music, doesn't count)
+let stillFrom = 0;               // when "Still speaking?" came up
+let liveTimer = 0;
 
 // Tell the room (the ticker's phone reads this) what this phone is doing.
 function sendStatus(state) {
@@ -287,10 +298,13 @@ function sendStatus(state) {
 // Runs only while this phone is the translator: the database rules refuse the listener before that.
 function watchLaptop() {
   stopState();
-  stopState = relay.on(`rooms/${room}/state`, (s) => {
+  const offState = relay.on(`rooms/${room}/state`, (s) => {
     laptop = { captions: !!(s && s.captions), black: !!(s && s.black) };
     renderOnScreen();
   });
+  laptopLost = false;
+  const offBeat = watchPeer(relay, `rooms/${room}/hb/laptop`, (color) => { laptopLost = color === 'red'; updateTop(); });
+  stopState = () => { offState(); offBeat(); };
 }
 function renderOnScreen() {
   const on = laptop.captions && !laptop.black;
@@ -403,7 +417,7 @@ function startListening() {
     on: {
       live: onLive,
       level: (rms) => { setLevel(rms); if (rms > HEARD_RMS) heardAt = performance.now(); },
-      words: () => { heardAt = performance.now(); },
+      words: () => { heardAt = wordsAt = performance.now(); if (phase === 'still') keepListening(); },
       caption: onCaption,
       mic: onMic,
       notice: (text) => { $('liveNote').textContent = text; },
@@ -414,11 +428,36 @@ function startListening() {
 }
 
 function onLive() {
-  heardAt = performance.now();
+  heardAt = wordsAt = performance.now();
   sendStatus('live');
+  liveTick();
+  clearInterval(liveTimer);
+  liveTimer = setInterval(liveTick, 500);
+}
+
+// Twice a second while the microphone is on.
+function liveTick() {
+  const now = performance.now();
+  if (phase === 'still') {
+    const left = (timing().countMs || COUNT_MS) - (now - stillFrom);
+    if (left > 0) { $('stillCount').textContent = Math.ceil(left / 1000); return; }
+    listen.cancel();
+    onEnd('No words for 5 minutes, so translation stopped by itself. Start again when someone speaks.');
+    return;
+  }
   renderHeard();
-  clearInterval(heardTimer);
-  heardTimer = setInterval(renderHeard, 500);
+  if (now - wordsAt < (timing().stillMs || STILL_MS)) return;
+  stillFrom = now;
+  $('stillCount').textContent = Math.ceil((timing().countMs || COUNT_MS) / 1000);
+  showScreen('still');
+  sendStatus('still');
+}
+function keepListening() {
+  wordsAt = performance.now();
+  showScreen('live');
+  renderOnScreen();
+  liveTick();
+  sendStatus('live');
 }
 
 // The phone may use another microphone than the picked one (iOS decides): then say which.
@@ -429,7 +468,7 @@ async function onMic(name) {
 }
 
 function onEnd(reason) {
-  clearInterval(heardTimer);
+  clearInterval(liveTimer);
   if (!inRoom()) return;
   if (reason) { showStopped(reason); return; }
   const delay = listen.averageDelay();
@@ -488,9 +527,12 @@ async function sendCaption() {
 $('startBtn').addEventListener('click', startListening);
 $('againBtn').addEventListener('click', startListening);
 $('changeBtn').addEventListener('click', () => showReady(''));
+$('keepBtn').addEventListener('click', () => { if (phase === 'still') keepListening(); });
+$('stopNowBtn').addEventListener('click', () => { listen.cancel(); onEnd(''); }); // nobody spoke: no last words to wait for
 $('stopBtn').addEventListener('click', () => {
   $('stopBtn').disabled = true;
   $('stopBtn').textContent = 'Finishing…';
+  clearInterval(liveTimer); // no "Still speaking?" while the last words come in
   listen.stop();
 });
 
