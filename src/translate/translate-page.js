@@ -3,7 +3,7 @@
 // This page has no slide controls. The laptop decides who gets in; this page shows what the room says.
 import { connectRelay } from '../shared/db.js?v=__V__';
 import { deviceName, prettyCode, startHeartbeat, watchPeer } from '../shared/room.js?v=__V__';
-import { TRANSLATE } from '../shared/flags.js?v=__V__';
+import { TRANSLATE, SPEED_TEST } from '../shared/flags.js?v=__V__';
 import * as listen from './listen.js?v=__V__';
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +11,7 @@ const SAVED_PIN = 'sunset-translator-pin';    // the translation PIN, kept on th
 const SAVED_ROOM = 'sunset-translator-room';  // the room this phone was the translator for
 const SAVED_PASS = 'sunset-translator-pass';  // "<room>|<pass>": proves to the server that the PIN was typed (12 h)
 const SAVED_LANG = 'sunset-translator-lang';  // the language spoken last time: th or en
+const SAVED_SPEED = 'sunset-translator-speed'; // speed test only: 'faster' or empty
 const SAVED_MIC = 'sunset-translator-mic';    // the microphone picked last time
 const JOIN_TIMEOUT_MS = 60 * 1000;            // no answer from the laptop in this time: no connection screen
 const NET_MSG = "No connection. Check your internet and try again.";
@@ -277,7 +278,7 @@ const LANGS = {
 const BARS = 18;                 // level meter bars
 const HEARD_RMS = 0.003;         // about -50 dB: quieter than this counts as silence
 const HEARD_MS = 4000;           // "Not hearing you" after this much silence
-const CAPTION_EVERY_MS = 250;    // at most 4 caption writes a second
+const CAPTION_EVERY_MS = 125;    // at most 8 caption writes a second
 const STILL_MS = 5 * 60 * 1000;  // no recognised words for this long: ask "Still speaking?"
 const COUNT_MS = 60 * 1000;      // no answer in this time: stop, so a forgotten phone doesn't use up credit
 // Tests may shorten the two times above (window.__sunsetTest = { stillMs, countMs }). Live code never sets it.
@@ -328,6 +329,16 @@ for (const [id, l] of [['pickTh', 'th'], ['pickEn', 'en']]) {
   $(id).addEventListener('click', () => { lang = l; store.set(SAVED_LANG, l); renderLang(); });
 }
 
+// Speed test (test build only): the same text in both modes shows whether Faster is worth it.
+const isFaster = () => SPEED_TEST && store.get(SAVED_SPEED) === 'faster';
+function renderSpeed() {
+  $('speed').hidden = !SPEED_TEST;
+  $('speedNormal').setAttribute('aria-pressed', String(!isFaster()));
+  $('speedFaster').setAttribute('aria-pressed', String(isFaster()));
+}
+$('speedNormal').addEventListener('click', () => { store.set(SAVED_SPEED, ''); renderSpeed(); });
+$('speedFaster').addEventListener('click', () => { store.set(SAVED_SPEED, 'faster'); renderSpeed(); });
+
 async function renderMics() {
   const mics = await listen.listMics();
   const want = store.get(SAVED_MIC);
@@ -364,6 +375,7 @@ async function loadTranslator() {
 
 function showReady(note) {
   renderLang();
+  renderSpeed();
   renderMics();
   showScreen('ready');
   renderOnScreen();
@@ -394,7 +406,7 @@ async function getKey() {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.api_key) throw Object.assign(new Error('key'), { code: data.error || 'soniox' });
-  return { api_key: data.api_key };
+  return { api_key: data.api_key, region: data.region }; // the key only works in its own region
 }
 
 function startListening() {
@@ -413,6 +425,7 @@ function startListening() {
     from: lang,
     to: LANGS[lang].to,
     micId: store.get(SAVED_MIC),
+    faster: isFaster(),
     getKey,
     on: {
       live: onLive,
@@ -471,8 +484,9 @@ function onEnd(reason) {
   clearInterval(liveTimer);
   if (!inRoom()) return;
   if (reason) { showStopped(reason); return; }
-  const delay = listen.averageDelay();
-  showReady(delay ? `Stopped. The words were ${delay.toFixed(1)} s behind on average.` : 'Stopped.');
+  const d = listen.delayStats();
+  const mode = SPEED_TEST ? (isFaster() ? 'Faster: ' : 'Normal: ') : '';
+  showReady(d ? `Stopped. ${mode}typical delay ${d.typical.toFixed(1)} s, slowest ${d.slowest.toFixed(1)} s, ${d.count} sentence${d.count === 1 ? '' : 's'}.` : 'Stopped.');
 }
 
 function liveState(text, warn) {

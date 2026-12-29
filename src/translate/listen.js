@@ -3,6 +3,9 @@
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/@soniox/client@2.7.2/dist/index.mjs';
 const MODEL = 'stt-rt-v6';
 const NEW_TEXT_AFTER_MS = 8000; // the same pause after which the laptop fades the words: start a fresh caption
+// Soniox's own starting point for low delay (docs: endpoint detection). Sentences are closed sooner, which may cost
+// some accuracy and split long sentences.
+const FASTER = { endpoint_latency_adjustment_level: 2, endpoint_sensitivity: 0.3, max_endpoint_delay_ms: 1500 };
 const TEXT_MAX = 600;           // same limits as rooms/<code>/caption in database.rules.json
 const LIVE_MAX = 300;
 const TEXT_KEEP = 300;          // what stays after a cut, more than the two lines on the screen
@@ -90,7 +93,8 @@ export async function setMic(id) {
 
 // ---------- Start / stop ----------
 // Call this right inside a tap: iOS only starts audio from one.
-//   from, to: 'th' | 'en'    micId: '' = automatic    getKey: () => Promise<{api_key}>, rejects with {code}
+//   from, to: 'th' | 'en'    micId: '' = automatic    faster: true = Soniox's low-delay settings
+//   getKey: () => Promise<{api_key, region}>, rejects with {code}
 //   on.live()                connected, listening
 //   on.level(rms)            loudness 0 to 1, about 12 times a second
 //   on.words()               a word was recognised
@@ -99,10 +103,10 @@ export async function setMic(id) {
 //   on.notice(text)          something to check ('' = fine again)
 //   on.end(reason)           over: '' after stop(), otherwise what went wrong
 // Returns true when the session is starting.
-export function start({ from, to, micId, getKey, on }) {
+export function start({ from, to, micId, faster, getKey, on }) {
   if (session || !sdk) return false;
-  lastDelay = 0;
-  const s = { on, to, live: false, stopping: false, text: '', lastWord: 0, soundFrom: 0, paintedAt: 0, spokenMs: null, measured: false, delays: [] };
+  delays = [];
+  const s = { on, to, live: false, stopping: false, text: '', lastWord: 0, soundMs: 0, soundFrom: 0, paintedAt: 0, spokenMs: null, measured: false };
   session = s;
   try {
     s.ctx = new AudioContext();
@@ -122,6 +126,7 @@ export function start({ from, to, micId, getKey, on }) {
     enable_language_identification: true,
     enable_endpoint_detection: true,
     translation: { type: 'one_way', target_language: to },
+    ...(faster ? FASTER : {}),
     // The SDK drives this source; the wrapper only listens in for the level meter.
     source: {
       start: async (h) => {
@@ -195,7 +200,10 @@ function meter(s, buffer) {
   let sum = 0;
   for (let i = 0; i < pcm.length; i++) sum += pcm[i] * pcm[i];
   const now = performance.now();
-  if (!s.soundFrom) s.soundFrom = now - (pcm.length / 16000) * 1000; // the chunk began this much earlier
+  // When the sound began, on this phone's clock. Worked out again for every chunk: after a gap (phone locked) the old
+  // value would make every later delay look too long.
+  s.soundMs += (pcm.length / 16000) * 1000;
+  s.soundFrom = now - s.soundMs;
   if (now - s.paintedAt < 80 || session !== s) return;
   s.paintedAt = now;
   s.on.level(Math.sqrt(sum / (pcm.length || 1)) / 32768); // 0 (silence) to 1
@@ -259,9 +267,15 @@ function measureDelay(s, tokens) {
     if (first) s.spokenMs = first.start_ms;
   }
   if (s.spokenMs === null || !tokens.some((t) => t.translation_status === 'translation')) return;
-  s.delays.push((performance.now() - s.soundFrom - s.spokenMs) / 1000);
+  delays.push((performance.now() - s.soundFrom - s.spokenMs) / 1000);
   s.measured = true;
-  lastDelay = s.delays.reduce((a, b) => a + b, 0) / s.delays.length;
 }
-let lastDelay = 0;
-export const averageDelay = () => lastDelay; // seconds, of the latest session (0 = nothing measured yet)
+let delays = []; // seconds, one per sentence of the latest session
+// { typical, slowest, count }, or null when nothing was measured. Typical = the middle one, so one odd sentence
+// can't pull it up the way it does with an average.
+export function delayStats() {
+  if (!delays.length) return null;
+  const d = [...delays].sort((a, b) => a - b);
+  const mid = d.length >> 1;
+  return { typical: d.length % 2 ? d[mid] : (d[mid - 1] + d[mid]) / 2, slowest: d[d.length - 1], count: d.length };
+}

@@ -43,6 +43,10 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 - [x] **Milestone 3: safety and test build.** "Still speaking?" after 5 minutes without recognised words (60 s countdown, Keep listening, then stop and say why); lost and stopped shown in red on the ticker's phone; "Laptop not answering" on the translator's phone. Full run on this Mac: browser 436/436, server 80/80; tech review without blockers; `dist-test/` built. Not yet tried on real Firebase, real Telegram or an iPhone (2026-12-29)
 - [x] New database rules pasted (Ee) and checked on real Firebase: rules 51/51, whole flow with the test build and three separate browser profiles 24/24 (Soniox made up) (2026-12-29)
 - [ ] Ee, before testing on the server: add telegram_bot_token and telegram_chat_id to the private config.php; then upload dist-test/ to the test folder
+- [x] Test copy on the real iPhone (Chrome on iOS, Thai to English): joins, captions on, works; average delay 4.3 s, slow but acceptable (Ee, 2026-12-29)
+- [x] Speed test in the test build: Normal / Faster (Soniox low-delay settings) on the translator's Ready screen, typical and slowest delay after Stop, captions sent up to 8 times a second instead of 4; `soniox_region` in the server config for the Japan servers (US until set). Speed checks 8/8, key endpoint 18/18, older tests pass (2026-12-29)
+- [ ] Ee: upload the new dist-test/, read the same Thai text about 2 minutes in Normal and in Faster, send both results; then keep the better one and remove the choice
+- [ ] Japan region: Ee asks Soniox for access; after approval, make a Japan project and key, then set the key and `soniox_region` => 'jp' in config.php
 - [ ] Stage 3: reliability (reconnect, terms.json, error messages, 15-minute run)
 - [ ] After testing: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
 - [x] Phone screen stays awake whenever the app is open (not only while paired), asks again on every tap, shows a note if iOS refuses (2026-12-27)

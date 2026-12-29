@@ -74,6 +74,11 @@
       </div>
       <div class="on-screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 14h12M8 21h8"/></svg><div><b class="cap-title"></b><small class="cap-note"></small></div></div>
       <label class="mic">Mic <select class="mic-select"><option value="">Automatic</option></select></label>
+      <!-- Test build only: compare Soniox's normal and low-delay settings -->
+      <div id="speed" class="pick speed" role="group" aria-label="Speed test" hidden>
+        <button id="speedNormal" type="button" aria-pressed="true">Normal</button>
+        <button id="speedFaster" type="button" aria-pressed="false">Faster</button>
+      </div>
       <p id="readyNote" class="note small" role="status"></p>
       <button id="startBtn" type="button" class="btn big push" disabled>Loading&hellip;</button>
     </section>

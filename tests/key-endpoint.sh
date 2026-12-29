@@ -41,7 +41,13 @@ for i in $(seq 1 50); do post 000000 9.9.9.$i >/dev/null; done
 check "guessing from many addresses blocked" "$(post 000000 8.8.8.8)" 429
 reset; touch "$D/broke"
 check "no credit" "$(post 246810 1.1.1.1)" 'no_credit"} 500'
-rm "$D/broke"; reset; conf 123
+rm "$D/broke"; reset
+check "no region set: US" "$(post 246810 1.1.1.1)" '"region":"us"'
+sed -i '' "s/'pin'/'soniox_region'=>'jp','pin'/" "$D/config.php"; sleep 2.2; reset
+check "Japan region reaches the phone" "$(post 246810 1.1.1.1)" '"region":"jp"'
+sed -i '' "s/'jp'/'japan'/" "$D/config.php"; sleep 2.2; reset
+check "unknown region counts as not set up" "$(post 246810 1.1.1.1)" not_configured
+reset; conf 123; sleep 2.2
 check "short PIN counts as not set up" "$(post 123 1.1.1.1)" not_configured
 rm "$D/config.php"
 check "missing config" "$(post 246810 1.1.1.1)" not_configured

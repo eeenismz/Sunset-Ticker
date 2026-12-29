@@ -6,6 +6,7 @@
 // and ends every pass.
 return [
     'soniox_api_key' => '',          // from console.soniox.com
+    'soniox_region' => 'us',         // 'us', 'jp' (Japan), 'eu' or 'in' (India): the region of the project the key belongs to
     'pin' => '',                     // 6 or more characters, typed once on the phone. A PIN made by "Forgot PIN" replaces it
     'max_session_seconds' => 7200,   // longest single translation session
     'telegram_bot_token' => '',      // from @BotFather: the bot that sends a new PIN
