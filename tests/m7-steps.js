@@ -236,7 +236,7 @@ ok('checkpoint 2: no translator yet', !room(code).translator, room(code).transla
 // ---------- Forgot PIN ----------
 tap('trPh', 'forgotBtn');
 ok('forgot PIN: sent message', await waitFor(() => $$('trPh', 'pinMsg').textContent.includes("church admin's Telegram")));
-ok('forgot PIN: old PIN no longer works wording', $$('trPh', 'pinMsg').textContent.includes('old PIN no longer works'));
+ok('forgot PIN: says when the old PIN stops', $$('trPh', 'pinMsg').textContent.includes('the old PIN stops working'));
 apiState.forgot = { status: 429, data: { error: 'too_soon', wait: 600 } };
 await openTr('trPh', '&room=' + code + '&t=' + tokR);
 await waitFor(() => vis('trPh', 's-join'));

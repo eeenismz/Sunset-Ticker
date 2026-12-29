@@ -102,20 +102,25 @@ rm "$D/tgnotok"; sql "UPDATE hits SET at = at - 61 WHERE kind = 'reset_try'"
 check "reset works after failures" "$(forgot)" '{"sent":true} 200'
 NEW=$(lastpin)
 check "message goes to the right chat" "$(tail -1 "$D/telegram.log")" '/botTG_SECRET/sendMessage {"chat_id":"CHAT_4242"'
-check "message explains connected translators" "$(tail -1 "$D/telegram.log")" 'stay connected'
+check "message explains when the old PIN stops" "$(tail -1 "$D/telegram.log")" 'old PIN works until'
+check "old PIN still works while the new one is unused" "$(verify 246810 1.1.1.3)" 200
+check "older pass still works while the new PIN is unused" "$(checkp $PASS 123456 phoneA)" 200
+check "new PIN works, from an address that was locked out" "$(verify $NEW 2.2.2.2)" 200
 check "old PIN refused after a reset" "$(verify 246810 1.1.1.3)" 'bad_pin"} 403'
 check "old PIN refused in soniox-key.php" "$(call soniox-key '{"pin":"246810"}' 1.1.1.3)" 'bad_pin"} 403'
 check "new PIN works" "$(verify $NEW 1.1.1.4)" 200
-check "new PIN works from an address that was locked out" "$(verify $NEW 2.2.2.2)" 200
 check "new PIN works in soniox-key.php" "$(call soniox-key "{\"pin\":\"$NEW\"}" 1.1.1.4)" 200
-check "older pass survives the reset" "$(checkp $PASS 123456 phoneA)" 200
-check "older pass still gets a key" "$(key $PASS 123456 phoneA 1.1.1.5)" 200
+check "older pass ended with the first use of the new PIN" "$(checkp $PASS 123456 phoneA)" 'bad_pass"} 403'
+check "older pass gets no key" "$(key $PASS 123456 phoneA 1.1.1.5)" 'bad_pass"} 403'
+PASS=$(passof "$(verify $NEW 1.1.1.4)"); verify $NEW 1.1.1.6 >/dev/null
+check "using the PIN again keeps newer passes" "$(checkp $PASS 123456 phoneA)" 200
 check "second reset within 10 minutes blocked" "$(forgot | sed -E 's/"wait":(59[0-9]|600)}/"wait":TEN}/')" '"too_soon","wait":TEN} 429'
 sql "UPDATE hits SET at = at - 601 WHERE kind = 'reset'"
 check "reset 2" "$(forgot)" 200
-sql "UPDATE hits SET at = at - 601 WHERE kind = 'reset'"
+FIRST=$(lastpin); sql "UPDATE hits SET at = at - 601 WHERE kind = 'reset'"
 check "reset 3 (failed sends didn't use up the day)" "$(forgot)" 200
 sql "UPDATE hits SET at = at - 601 WHERE kind = 'reset'"
+check "an unused new PIN is replaced by a newer one" "$(verify $FIRST 1.1.1.7)" bad_pin
 check "4th reset in a day blocked" "$(forgot | sed -E 's/"wait":8[0-9]{4}}/"wait":DAY}/')" '"too_soon","wait":DAY} 429'
 sql "UPDATE hits SET at = at - 86400 + 1802 WHERE kind = 'reset'"
 check "allowed again once the first is a day old" "$(forgot)" 200
@@ -139,7 +144,7 @@ check "the failure is logged" "$(cat "$D/php.log")" 'Telegram message failed'
 for s in TG_SECRET REAL_TEST_KEY CHAT_4242 "$NEW" "$LAST" "$SECRET"; do
   absent "no secret in answers or the log" "$s" "$D/answers.log $D/php.log"
 done
-check "PIN is stored hashed" "$(sql "SELECT value FROM settings WHERE name='pin_hash'")" '$2y$'
+check "PIN is stored hashed" "$(sql "SELECT value FROM settings WHERE name='pin_hash_next' OR name='pin_hash'")" '$2y$'
 check "private database readable by its owner only" "$(ls -l "$D/limits.sqlite")" '-rw-------'
 check "config.php not changed by the app" "$(cat "$D/config.php")" "'pin'=>'246810'"
 conf 246810 ''

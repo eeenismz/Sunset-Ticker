@@ -144,7 +144,7 @@ async function verifyAndJoin(pin, remembered) {
   }
 }
 
-// Forgot PIN: the server sends a new PIN to the church admin's Telegram. The old PIN stops working.
+// Forgot PIN: the server sends a new PIN to the church admin's Telegram. The old PIN works until the new one is used.
 const forgotBtn = $('forgotBtn');
 forgotBtn.addEventListener('click', async () => {
   forgotBtn.disabled = true;
@@ -160,7 +160,7 @@ forgotBtn.addEventListener('click', async () => {
     return;
   }
   if (res.status === 200) {
-    pinNote("PIN sent to the church admin's Telegram. Ask them for it. The old PIN no longer works.");
+    pinNote("PIN sent to the church admin's Telegram. Ask them for it. Once you use it, the old PIN stops working.");
     countdownForgot(60);
     return;
   }

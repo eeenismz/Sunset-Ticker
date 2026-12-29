@@ -56,8 +56,9 @@ function forgot($config) {
     $hash = password_hash($pin, PASSWORD_DEFAULT);
 
     begin($db);
-    $db->prepare("INSERT OR REPLACE INTO settings VALUES ('pin_hash', ?)")->execute([$hash]);
+    $db->prepare("INSERT OR REPLACE INTO settings VALUES ('pin_hash_next', ?)")->execute([$hash]);
     $db->prepare("UPDATE hits SET kind = 'reset' WHERE rowid = ? AND kind = 'reset_try'")->execute([$id]);
+    // The old PIN keeps working until this one is used (check_pin).
     // Whoever locked themselves out guessing the old PIN can type the new one straight away.
     $db->exec("DELETE FROM hits WHERE kind = 'wrong'");
     $db->exec('COMMIT');
@@ -87,7 +88,8 @@ function send_telegram($config, $pin) {
         CURLOPT_POSTFIELDS => json_encode([
             'chat_id' => $config['telegram_chat_id'],
             'text' => "Sunset Ticker: the new translation PIN is $pin\n\n"
-                . "The old PIN has stopped working. Translators who are already connected stay connected.",
+                . "The old PIN works until someone uses this new one. After that, every translator signs in again with the new PIN.\n\n"
+                . "Nobody asked for it? Then ignore this message: nothing changes.",
         ]),
     ]);
     $raw = curl_exec($ch);

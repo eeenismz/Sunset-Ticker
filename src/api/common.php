@@ -91,9 +91,10 @@ function setting($db, $name) {
     return $value === false ? null : $value;
 }
 
-// A PIN made by "forgot" replaces the one in config.php.
+// A PIN made by "forgot" (pin_hash_next) replaces the current one the first time it is used, not before:
+// anyone can press Forgot PIN, and that alone must not lock the church out.
 function pin_is_set($db, $config) {
-    return setting($db, 'pin_hash') !== null || strlen((string) ($config['pin'] ?? '')) >= 6;
+    return setting($db, 'pin_hash') !== null || setting($db, 'pin_hash_next') !== null || strlen((string) ($config['pin'] ?? '')) >= 6;
 }
 
 // 'ok', 'bad_pin' or 'too_many_pins'. The try is counted as wrong before the PIN is compared and
@@ -109,10 +110,27 @@ function check_pin($db, $config, $pin, $ip) {
     $db->exec('COMMIT');
 
     $hash = setting($db, 'pin_hash');
-    $right = $hash !== null ? password_verify($pin, $hash) : hash_equals((string) $config['pin'], $pin);
+    $old = (string) ($config['pin'] ?? '');
+    $right = $hash !== null ? password_verify($pin, $hash) : (strlen($old) >= 6 && hash_equals($old, $pin));
+    if (!$right) {
+        $next = setting($db, 'pin_hash_next');
+        $right = $next !== null && password_verify($pin, $next);
+        if ($right) use_new_pin($db, $next);
+    }
     if (!$right) return 'bad_pin';
     $db->prepare("DELETE FROM hits WHERE rowid = ? AND kind = 'wrong' AND ip = ?")->execute([$id, $ip]);
     return 'ok';
+}
+
+// First use of a new PIN: the old PIN stops working, and so does every pass given out before.
+function use_new_pin($db, $hash) {
+    $db->exec('BEGIN IMMEDIATE');
+    // Checked again under the lock: two phones may type the new PIN at once, and only the first may end the passes.
+    if (setting($db, 'pin_hash_next') === $hash) {
+        $db->prepare("INSERT OR REPLACE INTO settings VALUES ('pin_hash', ?)")->execute([$hash]);
+        $db->exec("DELETE FROM settings WHERE name IN ('pin_hash_next', 'pass_secret')");
+    }
+    $db->exec('COMMIT');
 }
 
 // ---------- Passes: "<expiry>.<signature>", tied to one room and one phone ----------
