@@ -39,6 +39,9 @@
 - 2026-12-27 Phone wake lock is held whenever the app is open, not only while paired (Ee's request).
 - 2026-12-27 Caption design (Ee's choice from 3 concepts in design-system/captions.html): A, Horizon band. Solid night bar, always two lines, sunset line on top, Noto Sans Thai Looped 600 self-hosted. It covers the bottom of the slide (the slide is not shrunk), fades out smoothly after 8 s of silence and fades back in with the next words. Black screen hides it.
 - 2026-12-27 Translation keeps its PIN although the clicker has none: the page is public, anyone can pair a phone with their own laptop page, and each minute costs Soniox credit. Typed once per phone.
+- 2026-12-29 Captions get their own strip under a smaller slide (82% for a 16:9 slide on a 16:9 screen), replacing the Horizon band chosen on 2026-12-27: Ee does not want anything covering the slide. Only the ticker's switch changes the slide's size; pauses just fade the words.
+- 2026-12-29 The translator is a separate person on their own phone, invited by a QR the ticker shows on the laptop. The laptop checks the translator's sign-in with our server, because Firebase rules can't check a PIN.
+- 2026-12-29 Forgot PIN always makes a new PIN and sends it to the admin's Telegram; it never sends the current one (Ee, for better security).
 
 ## Rejected Approaches
 - 2026-11-23 Firebase Hosting (spec's choice): dropped for the droplet, see Decisions.
@@ -81,3 +84,6 @@
 - 2026-12-27 Headless Chrome blocks AudioContext without a tap: run tests/translate-steps.js with `--autoplay-policy=no-user-gesture-required` plus the fake-mic flags, or no audio flows and the level meter stays at 0.
 - 2026-12-27 Running five or more browser suites at once can make M3 and M5 fail at the join step, because the phone frame gets a fixed 800 ms to load; run them two at a time.
 - 2026-12-29 Room code field: letter-spacing also adds space after the 6th digit, so the text was wider than the field and could scroll sideways, hiding digit 1 (seen on an iPhone, the scrolling reproduced in Chrome). The field is now 32px wider than the boxes.
+- 2026-12-29 The local test database (`?fakedb`) applies no security rules, so a missing permission never shows in the browser tests. Check every new read and write against `database.rules.json`, then on real Firebase.
+- 2026-12-29 Browser tests stall when the Mac sleeps with the lid closed: keep it on power and run `caffeinate -s -i` during long runs.
+- 2026-12-29 `tests/m3-harness.html` squeezes its frames to fit the window: set `style.flex = 'none'` on a frame before measuring sizes in it.
