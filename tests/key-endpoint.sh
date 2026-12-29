@@ -27,7 +27,7 @@ check "form post refused" "$(curl -s -w ' %{http_code}' -d pin=246810 $U)" 415
 check "right PIN gives a temporary key" "$(post 246810 1.1.1.1)" '"api_key":"temp_test"'
 check "real key goes to Soniox only" "$(cat "$D/last.json")" 'Bearer REAL_TEST_KEY'
 check "single use" "$(cat "$D/last.json")" '"single_use":true'
-check "session capped" "$(cat "$D/last.json")" '"max_session_duration_seconds":7200'
+check "session capped" "$(cat "$D/last.json")" '"max_session_duration_seconds":10800'
 case "$(post 246810 1.1.1.1)" in *REAL_TEST_KEY*) echo "FAIL real key leaked"; fail=1;; *) echo "ok   real key never in the answer";; esac
 reset
 check "wrong PIN" "$(post 000000 2.2.2.2)" 'bad_pin"} 403'
@@ -39,6 +39,9 @@ check "11th key in 10 minutes blocked" "$(post 246810 3.3.3.3)" 'too_many_keys"}
 reset
 for i in $(seq 1 50); do post 000000 9.9.9.$i >/dev/null; done
 check "guessing from many addresses blocked" "$(post 000000 8.8.8.8)" 429
+reset; post 246810 1.1.1.1 >/dev/null
+sqlite3 "$D/limits.sqlite" "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<120) INSERT INTO hits SELECT 'key','5.5.5.5',strftime('%s','now')-3600 FROM n"
+check "120 keys in a day: says it is the daily limit" "$(post 246810 1.1.1.1)" 'too_many_today"} 429'
 reset; touch "$D/broke"
 check "no credit" "$(post 246810 1.1.1.1)" 'no_credit"} 500'
 rm "$D/broke"; reset

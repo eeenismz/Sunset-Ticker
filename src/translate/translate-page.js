@@ -523,7 +523,7 @@ function renderTrouble() {
   if (phase === 'live') renderHeard();
 }
 $('wakeBtn').addEventListener('click', async () => {
-  const error = await listen.wake();
+  const error = await listen.wake(true);
   if (error) $('liveNote').textContent = error;
 });
 function renderHeard() {
@@ -579,7 +579,7 @@ async function sendCaption() {
 $('startBtn').addEventListener('click', startListening);
 $('againBtn').addEventListener('click', startListening);
 $('changeBtn').addEventListener('click', () => showReady(''));
-$('keepBtn').addEventListener('click', () => { if (phase !== 'still') return; listen.wake(); keepListening(); });
+$('keepBtn').addEventListener('click', () => { if (phase !== 'still') return; listen.wake(true); keepListening(); });
 $('stopNowBtn').addEventListener('click', () => { listen.cancel(); onEnd(''); }); // nobody spoke: no last words to wait for
 $('stopBtn').addEventListener('click', () => {
   $('stopBtn').disabled = true;

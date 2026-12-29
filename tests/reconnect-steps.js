@@ -77,7 +77,8 @@ ok('no sound data: a Tap to continue button', await waitFor(() => !el('wakeBtn')
 ok('screen still fits 375x620', doc('trPh').documentElement.scrollHeight <= 620 && el('stopBtn').getBoundingClientRect().bottom <= 620, doc('trPh').documentElement.scrollHeight);
 c.resume = realResume;
 n = keyBodies.length; let a = sock().audio;
-el('wakeBtn').click();
+const opened = tracks.length; el('wakeBtn').click();
+ok('one tap opens a fresh microphone', await waitFor(() => tracks.length > opened, 4000), tracks.length);
 ok('one tap: listening again, same session', await waitFor(() => el('wakeBtn').hidden && /^Listening/.test(state()) && sock().audio > a, 4000) && keyBodies.length === n, state());
 // iOS took the microphone away
 const t0 = tracks[tracks.length - 1]; t0.stop();

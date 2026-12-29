@@ -24,6 +24,7 @@ let session = null;      // the running session, or null
 const ERROR_TEXT = {
   bad_pass: "This phone's sign-in has ended. Ask the ticker person to remove the translator and show a new code.",
   too_many_keys: 'Too many starts in a short time. Wait 10 minutes and try again.',
+  too_many_today: "Today's limit of starts is used up. Ask the church admin.",
   not_configured: 'Translation is not set up on the server yet.',
   no_credit: 'The Soniox account has no credit left.',
   soniox: "Soniox didn't answer the server. Try again in a minute.",
@@ -270,6 +271,7 @@ function tick(s) {
 
 // No sound data at all (not silence: no data), or iOS holds the mic: the phone was locked, or a call came in.
 function checkSound(s) {
+  if (s.stopping) return; // the mic is closed on purpose while the last words come in
   const track = s.mic.stream && s.mic.stream.getAudioTracks()[0];
   const bad = performance.now() - s.chunkAt > 1000 || s.muted || !track || track.readyState === 'ended';
   s.quietTicks = bad ? s.quietTicks + 1 : 0;
@@ -281,13 +283,14 @@ function checkSound(s) {
   s.on.needTap(need);
 }
 
-// Get the sound going again after a lock or a call. iOS may only allow it from a tap.
-export function wake() {
+// Get the sound going again after a lock or a call. iOS may only allow it from a tap: then always with a freshly
+// opened mic, because the old one can look fine and still give nothing.
+export function wake(tapped) {
   const s = session;
   if (!s || !s.live) return Promise.resolve('');
   s.ctx.resume().catch(() => {});
   const track = s.mic.stream && s.mic.stream.getAudioTracks()[0];
-  return !track || track.readyState === 'ended' || s.muted ? setMic(s.micId) : Promise.resolve('');
+  return (tapped && s.needTap) || !track || track.readyState === 'ended' || s.muted ? setMic(s.micId) : Promise.resolve('');
 }
 
 function end(s, reason) {

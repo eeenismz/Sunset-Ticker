@@ -52,7 +52,7 @@ One-time server setup, outside the web root so it can never be downloaded:
 
 Church words: copy `docs/church-words.example.md` to `church-words.md` (not in git) and fill it in; `build.sh` adds them.
 
-Limits (top of `src/api/soniox-key.php`): 5 wrong PINs per address in 15 minutes, 10 keys per address in 10 minutes, 60 keys a day.
+Limits (top of `src/api/soniox-key.php`): 5 wrong PINs per address in 15 minutes, 10 keys per address in 10 minutes, 120 keys a day.
 Tests: `tests/key-endpoint.sh`, `tests/translator-endpoint.sh`, and in the browser `tests/translate-steps.js`, `reconnect*-steps.js`, `speed-steps.js`, `caption-fit-steps.js`,
 `still-steps.js`, `m3x-still-steps.js`, `m2-edge-*-steps.js` and `m7-steps.js` (commands at the top of the files).
 

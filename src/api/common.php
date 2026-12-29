@@ -110,10 +110,10 @@ function check_pin($db, $config, $pin, $ip) {
     $db->exec('COMMIT');
 
     $hash = setting($db, 'pin_hash');
+    $next = setting($db, 'pin_hash_next'); // read before the slow check: another phone may use the new PIN meanwhile
     $old = (string) ($config['pin'] ?? '');
     $right = $hash !== null ? password_verify($pin, $hash) : (strlen($old) >= 6 && hash_equals($old, $pin));
     if (!$right) {
-        $next = setting($db, 'pin_hash_next');
         $right = $next !== null && password_verify($pin, $next);
         if ($right) use_new_pin($db, $next);
     }

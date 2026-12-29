@@ -9,6 +9,7 @@ foreach (file($from, FILE_IGNORE_NEW_LINES) as $i => $line) {
     $c = array_map('trim', explode('|', trim(trim($line), '|')));
     if ($c[0] === 'Thai' || preg_match('/^:?-+:?$/', $c[0])) continue;       // the table's head
     [$th, $en, $only] = [$c[0], $c[1] ?? '', $c[2] ?? ''];
+    if (!mb_check_encoding($line, 'UTF-8')) { fwrite(STDERR, "$from line " . ($i + 1) . ": not saved as UTF-8 text\n"); exit(1); }
     $wrong = $th === '' || $en === '' ? 'a word is missing' : (in_array($only, ['', 'th', 'en'], true) ? '' : 'the third column must be empty, th or en');
     foreach ($only ? [$only] : ['th', 'en'] as $spoken) {                   // each spoken word may have one translation
         $word = $spoken . ' ' . mb_strtolower($spoken === 'th' ? $th : $en);

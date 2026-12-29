@@ -74,7 +74,7 @@ window.T = {
         if (d === '') { this.tokens([], { finished: true }); return; }
         const m = JSON.parse(d);
         if (m.model) { this.config = m; if (key.resume && m.enable_reconnect) setTimeout(() => this.reply({ type: 'reconnect', reconnect_token: 'r1', reconnect_url: 'wss://example.invalid/resume' })); }
-        if (m.type === 'reconnect') { this.resumed = m; this.reply({ type: 'reconnected', reconnect_token: 'r2', last_request: 0 }); }
+        if (m.type === 'reconnect') { this.resumed = m; setTimeout(() => this.reply({ type: 'reconnected', reconnect_token: 'r2', last_request: 0 }), 5); }
         if (m.type === 'ping') this.reply({ type: 'pong', id: m.id });
       }
       close(c = 1000) { if (this.readyState === 3) return; this.readyState = 3; this.fire('close', new w.CloseEvent('close', { code: c, wasClean: true })); }

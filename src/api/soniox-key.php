@@ -9,10 +9,10 @@ require __DIR__ . '/common.php';
 
 const KEYS_PER_IP = 10;          // keys per address in KEYS_WINDOW
 const KEYS_WINDOW = 600;         // 10 minutes
-const KEYS_PER_DAY = 60;         // keys for everyone in 24 hours: a ceiling on cost
+const KEYS_PER_DAY = 120;        // keys for everyone in 24 hours: a ceiling on cost
 
 const KEY_LIFETIME = 60;         // seconds to start a session with the key
-const DEFAULT_SESSION = 7200;    // longest single session: 2 hours
+const DEFAULT_SESSION = 10800;   // longest single session: 3 hours (Soniox allows 5)
 const REGIONS = ['us', 'eu', 'jp', 'in'];
 
 $body = read_request();
@@ -36,14 +36,15 @@ try {
     }
 
     $now = begin($db);
-    $tooMany = count_hits($db, 'key', $now - KEYS_WINDOW, $ip) >= KEYS_PER_IP
-        || count_hits($db, 'key', $now - 86400) >= KEYS_PER_DAY;
+    $tooMany = '';
+    if (count_hits($db, 'key', $now - KEYS_WINDOW, $ip) >= KEYS_PER_IP) $tooMany = 'too_many_keys';
+    if (count_hits($db, 'key', $now - 86400) >= KEYS_PER_DAY) $tooMany = 'too_many_today';
     if (!$tooMany) add_hit($db, 'key', $ip, $now);
     $db->exec('COMMIT');
 } catch (Throwable $e) {
     db_failed($e);
 }
-if ($tooMany) reply(429, ['error' => 'too_many_keys']);
+if ($tooMany) reply(429, ['error' => $tooMany]);
 
 // ---------- Ask Soniox for the temporary key ----------
 $host = $region === 'us' ? 'api.soniox.com' : 'api.' . $region . '.soniox.com';
