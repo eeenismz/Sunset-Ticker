@@ -66,7 +66,8 @@ Reading and security
 - [x] Milestone 2, church words: `church-words.md` (not in git) goes into the build and reaches the phone together with the Soniox key; 73 words drafted by Claude, sent for the spoken language only. Browser 12/12, key endpoint 24/24 (2026-12-30)
 - [x] Security review of the public repo: no keys, tokens, PINs or server address in any commit (2026-12-30)
 - [x] Security, PIN: the old PIN works until the new one is first used; that first use also ends every older translator sign-in. Server tests 69/69 (2026-12-30)
-- [ ] **Milestone 3: long run and final check.** 15 minutes on this Mac and on the iPhone, tech review, new dist-test/
+- [x] Milestone 3, Claude's part: 15-minute run on this Mac with a made-up Soniox 13/13 (276 sentences, three drops repaired, no slowdown, steady memory); tech review without blockers for merging with the flag off, its findings fixed after that run and covered by the other tests; new dist-test/ (2026-12-30)
+- [ ] Milestone 3, Ee's part: 15 minutes on the iPhone with the real Soniox (see Waiting for Ee)
 - [ ] Going live: merge to main and switch translation on (separate OK from Ee)
 - [ ] After testing: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
 - [x] Phone screen stays awake whenever the app is open (not only while paired), asks again on every tap, shows a note if iOS refuses (2026-12-27)
