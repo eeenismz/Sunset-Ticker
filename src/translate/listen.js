@@ -6,6 +6,10 @@ const NEW_TEXT_AFTER_MS = 8000; // the same pause after which the laptop fades t
 // Soniox's own starting point for low delay (docs: endpoint detection). Sentences are closed sooner, which may cost
 // some accuracy and split long sentences.
 const FASTER = { endpoint_latency_adjustment_level: 2, endpoint_sensitivity: 0.3, max_endpoint_delay_ms: 1500 };
+const GIVE_UP_MS = 60 * 1000;   // a dropped connection is tried again for this long, then translation stops
+const STEADY_TICKS = 10;       // seconds without a new drop before a repaired connection counts as fine again
+const BUFFER_CHUNKS = 250;      // sound kept for a new session: 10 s (chunks of 40 ms). More would only show old words late
+const NO_SOUND_TICKS = 3;       // seconds without any sound data before the phone asks for a tap
 const TEXT_MAX = 600;           // same limits as rooms/<code>/caption in database.rules.json
 const LIVE_MAX = 300;
 const TEXT_KEEP = 300;          // what stays after a cut, more than the two lines on the screen
@@ -33,7 +37,9 @@ const ERROR_TEXT = {
   AudioUnavailableError: "This browser can't open the microphone. Close the page and open it again.",
   AuthError: 'Soniox refused the key. Start again.',
   QuotaError: 'The Soniox limit or credit is used up.',
+  gave_up: 'The internet connection was lost for too long. Check Wi-Fi or mobile data, then start again. The slides still work.',
   ConnectionError: 'The internet connection was lost. Check Wi-Fi or mobile data, then start again. The slides still work.',
+  page_closed: 'The page was put away by the phone. Start again.',
   NetworkError: 'Soniox has a problem right now. Start again in a minute.',
 };
 function errorText(err) {
@@ -84,6 +90,8 @@ export async function setMic(id) {
     const stream = await sdk.acquireMicrophoneStream(micConstraints(id));
     if (session !== s) { stream.getTracks().forEach((t) => t.stop()); return ''; } // stopped meanwhile
     s.mic.setInput(stream);
+    s.micId = id;
+    if (s.muted) s.source.onUnmuted(); // the old mic was paused by the phone; the new one is not
   } catch (err) {
     error = "Couldn't switch the microphone. " + errorText(err);
   }
@@ -94,6 +102,7 @@ export async function setMic(id) {
 // ---------- Start / stop ----------
 // Call this right inside a tap: iOS only starts audio from one.
 //   from, to: 'th' | 'en'    micId: '' = automatic    faster: true = Soniox's low-delay settings
+//   giveUpMs: tests only
 //   getKey: () => Promise<{api_key, region}>, rejects with {code}
 //   on.live()                connected, listening
 //   on.level(rms)            loudness 0 to 1, about 12 times a second
@@ -101,12 +110,17 @@ export async function setMic(id) {
 //   on.caption({text, live}) finished and unfinished translated words
 //   on.mic(name)             the microphone really in use
 //   on.notice(text)          something to check ('' = fine again)
+//   on.reconnecting(yes)     the connection dropped and is being repaired / is back
+//   on.needTap(yes)          the phone gives no sound (it was locked, or a call came in): call wake() from a tap / fine again
 //   on.end(reason)           over: '' after stop(), otherwise what went wrong
 // Returns true when the session is starting.
-export function start({ from, to, micId, faster, getKey, on }) {
+export function start({ from, to, micId, faster, giveUpMs, getKey, on }) {
   if (session || !sdk) return false;
   delays = [];
-  const s = { on, to, live: false, stopping: false, text: '', lastWord: 0, soundMs: 0, soundFrom: 0, paintedAt: 0, spokenMs: null, measured: false };
+  const s = {
+    on, to, micId, reconnecting: false, trouble: false, needTap: false, muted: false, quietTicks: 0, chunkAt: 0, tries: 0, keys: 0, giveUpMs: giveUpMs || GIVE_UP_MS,
+    live: false, stopping: false, text: '', lastWord: 0, soundMs: 0, soundFrom: 0, paintedAt: 0, spokenMs: null, measured: false,
+  };
   session = s;
   try {
     s.ctx = new AudioContext();
@@ -116,7 +130,7 @@ export function start({ from, to, micId, faster, getKey, on }) {
     return false;
   }
   s.mic = new sdk.PcmMicrophoneSource(s.ctx, 16000, { constraints: micConstraints(micId) });
-  const client = new sdk.SonioxClient({ config: getKey });
+  const client = new sdk.SonioxClient({ config: () => keyFor(s, getKey) });
   s.rec = client.realtime.record({
     model: MODEL,
     audio_format: 'pcm_s16le', // raw sound: iPhone recordings can be MP4, which Soniox doesn't auto-detect
@@ -127,9 +141,17 @@ export function start({ from, to, micId, faster, getKey, on }) {
     enable_endpoint_detection: true,
     translation: { type: 'one_way', target_language: to },
     ...(faster ? FASTER : {}),
+    // A drop: the SDK first continues the same Soniox session (it waits about 20 s for us), then starts a new one.
+    // The waiting between tries is done in keyFor(), which also knows when the internet is back.
+    auto_reconnect: true,
+    max_reconnect_attempts: 1000, // the time limit is ours: giveUpMs
+    reconnect_base_delay_ms: 0,
+    buffer_queue_size: BUFFER_CHUNKS,
+    session_options: { connect_timeout_ms: 10000 },
     // The SDK drives this source; the wrapper only listens in for the level meter.
     source: {
       start: async (h) => {
+        s.source = h;
         await s.mic.start({ ...h, onData: (buf) => { meter(s, buf); h.onData(buf); } });
         if (session === s) on.mic(activeMic(s));
       },
@@ -141,6 +163,7 @@ export function start({ from, to, micId, faster, getKey, on }) {
     if (!mine() || s.live || s.stopping) return;
     s.live = true;
     on.live();
+    s.timer = setInterval(() => tick(s), 1000);
     // "Listening" must not look fine when iOS opened the mic but delivers nothing.
     setTimeout(() => {
       if (mine() && !s.soundFrom) on.notice('No sound is coming from the microphone. Tap Stop and start again.');
@@ -148,8 +171,34 @@ export function start({ from, to, micId, faster, getKey, on }) {
   });
   s.rec.on('result', (r) => { if (mine()) onResult(s, r); });
   s.rec.on('endpoint', () => { if (mine()) onEndpoint(s); });
-  s.rec.on('source_muted', () => { if (mine()) on.notice('The phone paused the microphone. If it stays quiet, tap Stop and start again.'); });
-  s.rec.on('source_unmuted', () => { if (mine()) on.notice(''); });
+  s.rec.on('source_muted', () => { s.muted = true; if (mine()) on.notice('The phone paused the microphone. If it stays quiet, tap Stop and start again.'); });
+  s.rec.on('source_unmuted', () => { s.muted = false; if (mine()) on.notice(''); });
+  // attempt 0 = continuing the same Soniox session; 1 and up = a new session
+  s.rec.on('reconnecting', (ev) => {
+    if (!mine()) return;
+    if (!s.live) { ev.preventDefault(); return; } // failed while starting: say so at once, the translator is still looking
+    s.measured = true; // a sentence broken by a drop says nothing about the normal delay
+    if (ev.attempt > 0) s.soundMs = 0; // a new session counts the sound from here
+    s.upTicks = 0;
+    if (s.reconnecting) return;
+    s.reconnecting = true;
+    // Dropped again right after a repair: the same trouble, so the time limit and the pace carry on.
+    if (!s.trouble) Object.assign(s, { trouble: true, downTicks: 0, tries: 0, keys: 0, lastCode: 'offline' });
+    on.reconnecting(true);
+  });
+  s.rec.on('reconnected', ({ resumed }) => {
+    if (!mine()) return;
+    s.reconnecting = false;
+    if (!resumed) {
+      s.soundMs = Math.min(s.soundMs, BUFFER_CHUNKS * 40);
+      onEndpoint(s); // the new session knows nothing of the old sentence: start a new line
+      s.measured = true;
+      s.hadLive = true; // the next result clears words the old session never finished
+    }
+    on.reconnecting(false);
+  });
+  // The SDK cancels by itself when the browser puts the page away. Back on the page, don't pretend to listen.
+  s.rec.on('state_change', ({ new_state }) => { if (mine() && new_state === 'canceled') end(s, errorText({ name: 'NetworkError', code: 'page_closed' })); });
   s.rec.on('error', (err) => {
     if (!mine()) return;
     console.warn('Translation:', (err && (err.code || err.name)) || err);
@@ -159,9 +208,68 @@ export function start({ from, to, micId, faster, getKey, on }) {
   return true;
 }
 
+// The key for a session. While reconnecting it also sets the pace: quick while the internet is down (nothing is used
+// up), slower once our server was reached, because it allows only 10 key requests in 10 minutes.
+async function keyFor(s, getKey) {
+  for (;;) {
+    if (s.reconnecting) await pause(s.keys ? Math.min(1000 * 2 ** s.keys, 15000) : Math.min(1000 * s.tries, 2000));
+    if (session !== s) throw new Error('over');
+    s.tries++;
+    try {
+      const key = await getKey();
+      s.keys++;
+      s.lastCode = 'soniox'; // our server answers, so what is still wrong is not the internet
+      return key;
+    } catch (err) {
+      if (!s.reconnecting || !['offline', 'soniox'].includes(err.code)) throw err;
+      s.lastCode = err.code;
+      if (err.code === 'soniox') s.keys++; // the server counts this request too
+    }
+  }
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Once a second while the session runs. Counts seconds instead of comparing clocks: a locked phone freezes the page,
+// and that time must not count as trying.
+function tick(s) {
+  if (s.trouble) {
+    s.downTicks++;
+    if (!s.reconnecting && ++s.upTicks >= STEADY_TICKS) s.trouble = false;
+  }
+  if (s.reconnecting && s.downTicks * 1000 >= s.giveUpMs) {
+    end(s, errorText(s.lastCode === 'soniox' ? { name: 'NetworkError' } : { code: 'gave_up' }));
+    s.rec.cancel();
+    return;
+  }
+  checkSound(s);
+}
+
+// No sound data at all (not silence: no data), or iOS holds the mic: the phone was locked, or a call came in.
+function checkSound(s) {
+  const track = s.mic.stream && s.mic.stream.getAudioTracks()[0];
+  const bad = performance.now() - s.chunkAt > 1000 || s.muted || !track || track.readyState === 'ended';
+  s.quietTicks = bad ? s.quietTicks + 1 : 0;
+  const need = s.quietTicks >= NO_SOUND_TICKS;
+  if (need) s.rec.pause(); // keeps the Soniox session open without sound (does nothing when already paused)
+  else s.rec.resume(); // every time: while reconnecting the SDK ignores it (does nothing when not paused)
+  if (need === s.needTap) return;
+  s.needTap = need;
+  s.on.needTap(need);
+}
+
+// Get the sound going again after a lock or a call. iOS may only allow it from a tap.
+export function wake() {
+  const s = session;
+  if (!s || !s.live) return Promise.resolve('');
+  s.ctx.resume().catch(() => {});
+  const track = s.mic.stream && s.mic.stream.getAudioTracks()[0];
+  return !track || track.readyState === 'ended' || s.muted ? setMic(s.micId) : Promise.resolve('');
+}
+
 function end(s, reason) {
   if (session !== s) return;
   session = null;
+  clearInterval(s.timer);
   if (s.ctx) s.ctx.close().catch(() => {});
   s.on.end(reason);
 }
@@ -171,7 +279,7 @@ export function stop() {
   const s = session;
   if (!s || s.stopping) return;
   s.stopping = true;
-  if (!s.live) { end(s, ''); s.rec.cancel(); return; } // nothing to wait for yet
+  if (!s.live || s.reconnecting) { end(s, ''); s.rec.cancel(); return; } // nothing to wait for
   s.rec.stop().catch(() => {});
   setTimeout(() => {
     if (session !== s) return;
@@ -185,13 +293,14 @@ export function cancel() {
   const s = session;
   if (!s) return;
   session = null;
+  clearInterval(s.timer);
   if (s.rec) s.rec.cancel();
   if (s.ctx) s.ctx.close().catch(() => {});
 }
 
-// Back in the page: iOS may have paused the audio engine.
+// Back in the page: iOS may have paused the sound or taken the microphone away. Try without a tap first.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && session && session.ctx.state !== 'running') session.ctx.resume().catch(() => {});
+  if (document.visibilityState === 'visible') wake();
 });
 
 // ---------- Level ----------
@@ -202,7 +311,9 @@ function meter(s, buffer) {
   const now = performance.now();
   // When the sound began, on this phone's clock. Worked out again for every chunk: after a gap (phone locked) the old
   // value would make every later delay look too long.
-  s.soundMs += (pcm.length / 16000) * 1000;
+  s.chunkAt = now;
+  if (s.needTap && !s.muted) checkSound(s); // sound again: go on at once
+  if (!s.muted) s.soundMs += (pcm.length / 16000) * 1000;
   s.soundFrom = now - s.soundMs;
   if (now - s.paintedAt < 80 || session !== s) return;
   s.paintedAt = now;
@@ -231,7 +342,7 @@ function onResult(s, result) {
     else live += word;
   }
   measureDelay(s, result.tokens);
-  if (words) s.on.words();
+  if (words) { s.downTicks = 0; s.on.words(); } // words arrive: the time limit starts again at a next drop
   // An update without translated words still matters when it clears unfinished ones.
   if (!changed && !s.hadLive) return;
   if (changed) s.lastWord = now;

@@ -47,7 +47,13 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 - [x] Speed test in the test build: Normal / Faster (Soniox low-delay settings) on the translator's Ready screen, typical and slowest delay after Stop, captions sent up to 8 times a second instead of 4; `soniox_region` in the server config for the Japan servers (US until set). Speed checks 8/8, key endpoint 18/18, older tests pass (2026-12-29)
 - [ ] Ee: upload the new dist-test/, read the same Thai text about 2 minutes in Normal and in Faster, send both results; then keep the better one and remove the choice
 - [ ] Japan region: Ee asks Soniox for access; after approval, make a Japan project and key, then set the key and `soniox_region` => 'jp' in config.php
-- [ ] Stage 3: reliability (reconnect, terms.json, error messages, 15-minute run)
+
+#### Stage 3, three milestones (Ee's OK needed before each one)
+- [x] **Milestone 1: automatic reconnect and clear messages.** A dropped connection repairs itself (same Soniox session for about 20 s, then a new one, up to about 60 s of trying); "Tap to continue" after a phone lock or call when the phone gives no sound; clear reasons when it stops. Tested on this Mac with a made-up Soniox: drops of 5, 30 and 90 s, lock, Stop while reconnecting 28/28; three bugs found by QA fixed, with tests 6/6; older translator tests pass. Not yet tried on a real iPhone (2026-12-30)
+- [ ] Ee: upload the newest dist-test/ (it also has Normal / Faster) and try on the iPhone: Wi-Fi off for 5 s and 30 s, and locking the phone while live
+- [ ] **Milestone 2: church words and speed.** terms.json with Thai and English pairs (needs Ee's church words); keep Normal or Faster and remove the choice (needs Ee's reading test)
+- [ ] **Milestone 3: long run and final check.** 15 minutes on this Mac and on the iPhone, tech review, new dist-test/
+- [ ] Going live: merge to main and switch translation on (separate OK from Ee)
 - [ ] After testing: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
 - [x] Phone screen stays awake whenever the app is open (not only while paired), asks again on every tap, shows a note if iOS refuses (2026-12-27)
 - [ ] Check keep-awake on the real iPhone: leave it untouched longer than its Auto-Lock time (Ee)

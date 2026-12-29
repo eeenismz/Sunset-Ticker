@@ -84,11 +84,11 @@ sock().tokens([R('too late')]);
 await T.sleep(700);
 ok('word after the stop: stays stopped', vis('stopped') && room(code).trStatus.state === 'stopped', [screen(), room(code).trStatus.state]);
 
-// Soniox error while the question shows
+// Soniox error while the question shows (one that trying again can't fix; a 503 reconnects, see reconnect-steps.js)
 times(900, 3000);
 await start();
 await asks();
-sock().reply({ error_code: 503, error_type: 'service_unavailable', error_message: 'x', tokens: [] });
+sock().reply({ error_code: 402, error_type: 'organization_balance_exhausted', error_message: 'x', tokens: [] });
 ok('Soniox error during question: stopped with a reason', await waitFor(() => vis('stopped') && el('stopReason').textContent), [screen(), el('stopReason').textContent]);
 await T.sleep(3500);
 ok('...and the old countdown does nothing more', vis('stopped') && !/No words/.test(el('stopReason').textContent), el('stopReason').textContent);

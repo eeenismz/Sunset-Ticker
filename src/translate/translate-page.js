@@ -281,7 +281,7 @@ const HEARD_MS = 4000;           // "Not hearing you" after this much silence
 const CAPTION_EVERY_MS = 125;    // at most 8 caption writes a second
 const STILL_MS = 5 * 60 * 1000;  // no recognised words for this long: ask "Still speaking?"
 const COUNT_MS = 60 * 1000;      // no answer in this time: stop, so a forgotten phone doesn't use up credit
-// Tests may shorten the two times above (window.__sunsetTest = { stillMs, countMs }). Live code never sets it.
+// Tests may shorten the two times above (window.__sunsetTest = { stillMs, countMs, giveUpMs }). Live code never sets it.
 const timing = () => window.__sunsetTest || {};
 let lang = store.get(SAVED_LANG) === 'en' ? 'en' : 'th';
 let laptop = { captions: false, black: false }; // from rooms/<code>/state
@@ -289,6 +289,8 @@ let heardAt = 0;                 // when sound or words last came in
 let wordsAt = 0;                 // when words were last recognised (sound alone, like music, doesn't count)
 let stillFrom = 0;               // when "Still speaking?" came up
 let liveTimer = 0;
+let reconnecting = false;        // the connection to Soniox dropped and is being repaired
+let needTap = false;             // the phone gives no sound until it is tapped
 
 // Tell the room (the ticker's phone reads this) what this phone is doing.
 function sendStatus(state) {
@@ -395,14 +397,19 @@ function showStopped(reason) {
 async function getKey() {
   const [passRoom, pass] = store.get(SAVED_PASS).split('|');
   let res;
+  const abort = new AbortController(); // weak Wi-Fi can leave a request hanging
+  const timer = setTimeout(() => abort.abort(), 10000);
   try {
     res = await fetch(new URL('../api/soniox-key.php', location.href), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pass: passRoom === room ? pass : '', room, uid: me }),
+      signal: abort.signal,
     });
   } catch (err) {
     throw Object.assign(new Error('offline'), { code: 'offline' });
+  } finally {
+    clearTimeout(timer);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.api_key) throw Object.assign(new Error('key'), { code: data.error || 'soniox' });
@@ -419,6 +426,8 @@ function startListening() {
   $('stopBtn').textContent = 'Stop';
   liveState('Starting the microphone…', false);
   setLevel(0);
+  reconnecting = needTap = false;
+  renderTrouble();
   renderLang();
   // start() comes before the screen change: it has to run right inside the tap.
   const started = listen.start({
@@ -426,6 +435,7 @@ function startListening() {
     to: LANGS[lang].to,
     micId: store.get(SAVED_MIC),
     faster: isFaster(),
+    giveUpMs: timing().giveUpMs,
     getKey,
     on: {
       live: onLive,
@@ -433,6 +443,16 @@ function startListening() {
       words: () => { heardAt = wordsAt = performance.now(); if (phase === 'still') keepListening(); },
       caption: onCaption,
       mic: onMic,
+      reconnecting: (yes) => {
+        reconnecting = yes;
+        if (!yes) heardAt = wordsAt = performance.now();
+        renderTrouble();
+      },
+      needTap: (yes) => {
+        needTap = yes;
+        if (!yes) heardAt = performance.now();
+        renderTrouble();
+      },
       notice: (text) => { $('liveNote').textContent = text; },
       end: onEnd,
     },
@@ -494,7 +514,25 @@ function liveState(text, warn) {
   if (el.textContent !== text) el.textContent = text; // only on a change, or a screen reader repeats it
   el.classList.toggle('warn', warn);
 }
+// A dropped connection, or a microphone that needs a tap (after a lock or a call).
+function renderTrouble() {
+  const showWake = needTap;
+  $('wakeBtn').hidden = !showWake;
+  $('vu').hidden = showWake;
+  $('s-live').querySelector('.latest').hidden = showWake;
+  if (phase === 'live') renderHeard();
+}
+$('wakeBtn').addEventListener('click', async () => {
+  const error = await listen.wake();
+  if (error) $('liveNote').textContent = error;
+});
 function renderHeard() {
+  if (reconnecting || needTap) {
+    liveState(needTap ? 'The microphone is paused' : 'Reconnecting…', true);
+    $('heard').textContent = needTap ? '' : 'Please wait';
+    $('heard').classList.add('warn');
+    return;
+  }
   const heard = performance.now() - heardAt < HEARD_MS;
   liveState(heard ? 'Listening' : 'Listening, but silent', !heard);
   $('heard').textContent = heard ? 'Hearing you' : 'Not hearing you';
@@ -541,7 +579,7 @@ async function sendCaption() {
 $('startBtn').addEventListener('click', startListening);
 $('againBtn').addEventListener('click', startListening);
 $('changeBtn').addEventListener('click', () => showReady(''));
-$('keepBtn').addEventListener('click', () => { if (phase === 'still') keepListening(); });
+$('keepBtn').addEventListener('click', () => { if (phase !== 'still') return; listen.wake(); keepListening(); });
 $('stopNowBtn').addEventListener('click', () => { listen.cancel(); onEnd(''); }); // nobody spoke: no last words to wait for
 $('stopBtn').addEventListener('click', () => {
   $('stopBtn').disabled = true;

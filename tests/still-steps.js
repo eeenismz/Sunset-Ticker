@@ -22,7 +22,7 @@ localStorage.setItem('sunset-translator-pass', code + '|p1');
 T.openTranslator('trPh', '&translate&room=' + code);
 await T.sleep(700);
 const w = $('trPh').contentWindow;
-const { socks } = T.stubSoniox('trPh');
+const { socks, key } = T.stubSoniox('trPh');
 const sock = () => socks[socks.length - 1];
 const R = (text) => ({ text, is_final: true, translation_status: 'translation', language: 'en' });
 const listening = () => vis('live') && /^Listening/.test(el('liveState').textContent);
@@ -35,7 +35,7 @@ await T.sleep(1500);
 ok('normal times: no question after a short silence', vis('live'));
 
 // ---------- The question, answered by a tap ----------
-w.__sunsetTest = { stillMs: 1200, countMs: 3000 };
+w.__sunsetTest = { stillMs: 1200, countMs: 3000, giveUpMs: 2000 };
 sock().tokens([R('Hello')]);
 ok('no words: Still speaking? shows', await waitFor(() => vis('still')));
 ok('countdown runs', await waitFor(() => Number(el('stillCount').textContent) <= 2), el('stillCount').textContent);
@@ -73,9 +73,10 @@ el('keepBtn').click();
 
 // ---------- The connection to Soniox breaks ----------
 await waitFor(listening);
+key.answer = () => { throw new TypeError('offline'); };
 sock().readyState = 3;
 sock().fire('close', new w.CloseEvent('close', { code: 1006, wasClean: false }));
-ok('connection lost: stopped, says to check the internet', await waitFor(() => vis('stopped') && /internet connection was lost/.test(el('stopReason').textContent), 15000), [phaseOf(), el('stopReason').textContent, socks.length]);
+ok('connection lost: stopped, says to check the internet', await waitFor(() => vis('stopped') && /internet connection was lost for too long/.test(el('stopReason').textContent), 15000), [phaseOf(), el('stopReason').textContent, socks.length]);
 function phaseOf() { return ['ready', 'live', 'still', 'stopped'].find(vis); }
 el('changeBtn').click();
 
