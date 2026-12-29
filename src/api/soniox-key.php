@@ -1,7 +1,7 @@
 <?php
 // Gives the phone a short-lived Soniox key for live translation.
 // POST JSON {"pin": "..."} or {"pass": "...", "room": "...", "uid": "..."} (a pass from translator.php)
-// -> {"api_key": "...", "expires_at": "...", "region": "us"} or {"error": "<code>"}.
+// -> {"api_key": "...", "expires_at": "...", "region": "us", "terms": [...]} or {"error": "<code>"}.
 // The real API key, the PIN and the attempt counter live in a private folder outside the web root
 // (see README "Live translation"). PHP 7.4 compatible.
 
@@ -72,4 +72,17 @@ if ($status !== 201 || empty($key['api_key'])) {
     error_log('sunset-ticker: Soniox key request failed: HTTP ' . $status . ' ' . ($key['error_type'] ?? ''));
     reply(500, ['error' => $status === 402 ? 'no_credit' : 'soniox']);
 }
-reply(200, ['api_key' => $key['api_key'], 'expires_at' => $key['expires_at'] ?? null, 'region' => $region]);
+
+// The church words (terms.php, made by build.sh from church-words.md, not in git). A typing mistake in that file must never stop the translation.
+function load_terms() {
+    $file = __DIR__ . '/terms.php';
+    try {
+        $terms = is_file($file) ? require $file : [];
+    } catch (Throwable $e) {
+        error_log('sunset-ticker: terms.php has a mistake: ' . $e->getMessage());
+        return [];
+    }
+    return is_array($terms) ? array_values($terms) : [];
+}
+
+reply(200, ['api_key' => $key['api_key'], 'expires_at' => $key['expires_at'] ?? null, 'region' => $region, 'terms' => load_terms()]);

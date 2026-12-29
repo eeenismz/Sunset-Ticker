@@ -51,7 +51,11 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 #### Stage 3, three milestones (Ee's OK needed before each one)
 - [x] **Milestone 1: automatic reconnect and clear messages.** A dropped connection repairs itself (same Soniox session for about 20 s, then a new one, up to about 60 s of trying); "Tap to continue" after a phone lock or call when the phone gives no sound; clear reasons when it stops. Tested on this Mac with a made-up Soniox: drops of 5, 30 and 90 s, lock, Stop while reconnecting 28/28; three bugs found by QA fixed, with tests 6/6; older translator tests pass. Not yet tried on a real iPhone (2026-12-30)
 - [ ] Ee: upload the newest dist-test/ (it also has Normal / Faster) and try on the iPhone: Wi-Fi off for 5 s and 30 s, and locking the phone while live
-- [ ] **Milestone 2: church words and speed.** terms.json with Thai and English pairs (needs Ee's church words); keep Normal or Faster and remove the choice (needs Ee's reading test)
+- [x] Milestone 2, church words: `church-words.md` (not in git) goes into the build and reaches the phone together with the Soniox key; 73 words drafted by Claude, sent for the spoken language only. Browser 12/12, key endpoint 24/24 (2026-12-30)
+- [ ] Ee: read through `church-words.md`, above all Communion and Lord, and add missing words
+- [ ] Milestone 2, speed: keep Normal or Faster and remove the choice (needs Ee's reading test)
+- [x] Security review of the public repo: no keys, tokens, PINs or server address in any commit (2026-12-30)
+- [ ] Security fixes before going live (Ee's OK needed)
 - [ ] **Milestone 3: long run and final check.** 15 minutes on this Mac and on the iPhone, tech review, new dist-test/
 - [ ] Going live: merge to main and switch translation on (separate OK from Ee)
 - [ ] After testing: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone

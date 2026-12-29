@@ -20,7 +20,14 @@ fi
 rm -rf "$OUT"
 mkdir "$OUT"
 # shared/fake-db.js is a local test stand-in for Firebase and never ships; neither does the config template.
-rsync -a --exclude '.DS_Store' --exclude 'shared/fake-db.js' --exclude 'shared/firebase-config.example.js' src/ "$OUT/"
+rsync -a --exclude '.DS_Store' --exclude 'config.php' --exclude '.env*' --exclude '*.sqlite' --exclude '*.db' --exclude 'shared/fake-db.js' --exclude 'shared/firebase-config.example.js' src/ "$OUT/"
+
+# The church words for live translation (not in git; without the file translation works, only without them).
+if [ -f church-words.md ]; then
+  php tools/church-words.php church-words.md "$OUT/api/terms.php"
+else
+  echo "No church-words.md: built without the church words"
+fi
 
 # Source files link with "?v=__V__"; replace the placeholder with this build's stamp.
 # (sed -i '' is the macOS form.)

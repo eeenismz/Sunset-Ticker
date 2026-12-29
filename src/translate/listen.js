@@ -6,6 +6,7 @@ const NEW_TEXT_AFTER_MS = 8000; // the same pause after which the laptop fades t
 // Soniox's own starting point for low delay (docs: endpoint detection). Sentences are closed sooner, which may cost
 // some accuracy and split long sentences.
 const FASTER = { endpoint_latency_adjustment_level: 2, endpoint_sensitivity: 0.3, max_endpoint_delay_ms: 1500 };
+const WORDS_MAX = 5000;         // characters of church words sent along; Soniox refuses the start above roughly 10,000
 const GIVE_UP_MS = 60 * 1000;   // a dropped connection is tried again for this long, then translation stops
 const STEADY_TICKS = 10;       // seconds without a new drop before a repaired connection counts as fine again
 const BUFFER_CHUNKS = 250;      // sound kept for a new session: 10 s (chunks of 40 ms). More would only show old words late
@@ -103,7 +104,7 @@ export async function setMic(id) {
 // Call this right inside a tap: iOS only starts audio from one.
 //   from, to: 'th' | 'en'    micId: '' = automatic    faster: true = Soniox's low-delay settings
 //   giveUpMs: tests only
-//   getKey: () => Promise<{api_key, region}>, rejects with {code}
+//   getKey: () => Promise<{api_key, region, terms}>, rejects with {code}
 //   on.live()                connected, listening
 //   on.level(rms)            loudness 0 to 1, about 12 times a second
 //   on.words()               a word was recognised
@@ -131,7 +132,8 @@ export function start({ from, to, micId, faster, giveUpMs, getKey, on }) {
   }
   s.mic = new sdk.PcmMicrophoneSource(s.ctx, 16000, { constraints: micConstraints(micId) });
   const client = new sdk.SonioxClient({ config: () => keyFor(s, getKey) });
-  s.rec = client.realtime.record({
+  // A function, because the church words arrive together with the key.
+  const config = () => ({
     model: MODEL,
     audio_format: 'pcm_s16le', // raw sound: iPhone recordings can be MP4, which Soniox doesn't auto-detect
     sample_rate: 16000,
@@ -141,6 +143,10 @@ export function start({ from, to, micId, faster, giveUpMs, getKey, on }) {
     enable_endpoint_detection: true,
     translation: { type: 'one_way', target_language: to },
     ...(faster ? FASTER : {}),
+    context: churchContext(s.terms, from),
+  });
+  s.rec = client.realtime.record({
+    session_config: config,
     // A drop: the SDK first continues the same Soniox session (it waits about 20 s for us), then starts a new one.
     // The waiting between tries is done in keyFor(), which also knows when the internet is back.
     auto_reconnect: true,
@@ -208,6 +214,23 @@ export function start({ from, to, micId, faster, giveUpMs, getKey, on }) {
   return true;
 }
 
+// What Soniox should know before it listens: the setting, and the church's own words for the spoken language.
+// terms: [[Thai, English, only]], see docs/church-words.example.md
+function churchContext(terms, from) {
+  const context = { general: [{ key: 'domain', value: 'Christian church' }, { key: 'topic', value: 'Sunday service and sermon' }], terms: [], translation_terms: [] };
+  let size = 0;
+  for (const [th, en, only] of Array.isArray(terms) ? terms : []) {
+    if (!th || !en || (only && only !== from)) continue;
+    const pair = from === 'th' ? { source: th, target: en } : { source: en, target: th };
+    size += JSON.stringify(pair).length + pair.source.length + 3; // the word goes out twice: in both lists
+    if (size > WORDS_MAX) break;
+    context.terms.push(pair.source);
+    context.translation_terms.push(pair);
+  }
+  if (!context.terms.length) { delete context.terms; delete context.translation_terms; }
+  return context;
+}
+
 // The key for a session. While reconnecting it also sets the pace: quick while the internet is down (nothing is used
 // up), slower once our server was reached, because it allows only 10 key requests in 10 minutes.
 async function keyFor(s, getKey) {
@@ -218,6 +241,7 @@ async function keyFor(s, getKey) {
     try {
       const key = await getKey();
       s.keys++;
+      s.terms = key.terms;
       s.lastCode = 'soniox'; // our server answers, so what is still wrong is not the internet
       return key;
     } catch (err) {

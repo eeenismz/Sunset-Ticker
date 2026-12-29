@@ -413,7 +413,7 @@ async function getKey() {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.api_key) throw Object.assign(new Error('key'), { code: data.error || 'soniox' });
-  return { api_key: data.api_key, region: data.region }; // the key only works in its own region
+  return { api_key: data.api_key, region: data.region, terms: data.terms }; // the key only works in its own region
 }
 
 function startListening() {

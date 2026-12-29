@@ -42,6 +42,18 @@ check "guessing from many addresses blocked" "$(post 000000 8.8.8.8)" 429
 reset; touch "$D/broke"
 check "no credit" "$(post 246810 1.1.1.1)" 'no_credit"} 500'
 rm "$D/broke"; reset
+check "no words file: still works, empty list" "$(post 246810 1.1.1.1)" '"terms":[]'
+trap 'rm -f src/api/terms.php; kill $A $B 2>/dev/null; rm -rf "$D"' EXIT
+printf '| Thai | English | Only |\n| --- | --- | --- |\n| ก | it'"'"'s | th |\n| ข | two | |\n' > "$D/w.md"
+php tools/church-words.php "$D/w.md" src/api/terms.php >/dev/null; sleep 2.2; reset
+check "church words come with the key" "$(post 246810 1.1.1.1)" "it's\",\"th\"],["
+check "wrong PIN gets no words" "$(post 000000 1.1.1.2)" '{"error":"bad_pin"} 403'
+check "terms.php opened directly shows nothing" "[$(curl -s http://127.0.0.1:$APP/api/terms.php)]" '[]'
+echo '<?php return [oops' > src/api/terms.php; sleep 2.2
+check "a mistake in terms.php doesn't stop the key" "$(post 246810 1.1.1.1)" '"terms":[]'
+rm src/api/terms.php
+printf '| a | b | |\n| a | c | |\n' > "$D/w.md"
+check "the same word twice is refused" "$(php tools/church-words.php "$D/w.md" "$D/x.php" 2>&1)" 'already on line 1'
 check "no region set: US" "$(post 246810 1.1.1.1)" '"region":"us"'
 sed -i '' "s/'pin'/'soniox_region'=>'jp','pin'/" "$D/config.php"; sleep 2.2; reset
 check "Japan region reaches the phone" "$(post 246810 1.1.1.1)" '"region":"jp"'

@@ -26,6 +26,7 @@ ok('ready screen still fits 375x620', doc('trPh').documentElement.scrollHeight <
 // ---------- Normal ----------
 el('startBtn').click();
 await live();
+ok('no church words: no empty lists', sock().config.context.general.length === 2 && !('terms' in sock().config.context));
 ok('Normal: no extra settings, US server', !('endpoint_latency_adjustment_level' in sock().config) && /\/\/stt-rt\.soniox\.com/.test(sock().url), sock().url);
 // Three sentences whose first words were spoken 1 s, 2 s and 6 s ago (16 kHz, 2 bytes: 32 bytes per ms)
 for (const ago of [1000, 2000]) await say(ago);
@@ -44,7 +45,7 @@ const m = el('readyNote').textContent.match(/Normal: typical delay ([\d.]+) s, s
 ok('typical is the middle one, slowest the largest', Math.abs(m[1] - 2) <= 0.3 && Math.abs(m[2] - 6) <= 0.3, el('readyNote').textContent);
 
 // ---------- Faster, Japan ----------
-key.answer = () => new w.Response('{"api_key":"temp_test","region":"jp"}', { status: 200 });
+key.answer = () => new w.Response(JSON.stringify({ api_key: 'temp_test', region: 'jp', terms: [['มหาสนิท', 'Communion'], ['มาระโก', 'Mark', 'th'], ['ครับ', 'yes', 'en'], ...Array.from({ length: 400 }, (_, i) => ['คำ' + i, 'word' + i])] }), { status: 200 });
 el('speedFaster').click();
 ok('Faster is remembered', localStorage.getItem('sunset-translator-speed') === 'faster' && el('speedFaster').getAttribute('aria-pressed') === 'true');
 el('startBtn').click();
@@ -52,9 +53,14 @@ await live();
 const c = sock().config;
 ok("Faster: Soniox's low-delay settings are sent", c.endpoint_latency_adjustment_level === 2 && c.endpoint_sensitivity === 0.3 && c.max_endpoint_delay_ms === 1500);
 ok('Japan key: the Japan server is used', /\/\/stt-rt\.jp\.soniox\.com/.test(sock().url), sock().url);
+ok('church words: the spoken language first, only the right ones', c.context.terms.slice(0, 3).join() === 'มหาสนิท,มาระโก,คำ0' && c.context.translation_terms[0].source === 'มหาสนิท' && c.context.translation_terms[0].target === 'Communion');
+ok('church words: a long list is cut', JSON.stringify(c.context).length < 6000 && c.context.terms.length > 50, JSON.stringify(c.context).length);
 el('stopBtn').click();
 await ready();
 ok('nothing measured: plain Stopped', el('readyNote').textContent === 'Stopped.', el('readyNote').textContent);
+el('pickEn').click(); el('startBtn').click(); await live();
+const e = sock().config.context;
+ok('English spoken: the pairs turned around', e.translation_terms[0].source === 'Communion' && e.translation_terms[0].target === 'มหาสนิท' && e.terms.includes('yes') && !e.terms.includes('Mark'));
 } catch (e) { report.EXCEPTION = { pass: false, value: String((e && e.stack) || e).slice(0, 400) }; }
 const all = Object.values(report);
 report.summary = { passed: all.filter((r) => r.pass).length, total: all.length };
