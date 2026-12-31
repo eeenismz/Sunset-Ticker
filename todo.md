@@ -42,6 +42,7 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 ### Small fixes (2026-12-31)
 - [x] Join the room: own number buttons with Clear and delete instead of the phone's keyboard, each digit centred in its box, fits iPhone sizes from 375x553; tests/keypad-steps.js 30/30 in desktop Chrome
 - [x] Slides drawn at exactly their size on screen, full screen filled to the last pixel; tests/slide-size-steps.js 12/12
+- [x] README and memory updated, project cleaned up (merged branch, old test files), everything pushed to GitHub (2026-12-31)
 
 ### Live translation captions (on `main`, switched on since 2026-12-31)
 - [x] Stage 1 code: key endpoint (PIN + rate limit), Translate panel on the phone (Thai/English, mic picker, active mic, level meter), test build `./build.sh --test`; endpoint 15/15, panel 31/31 with a fake mic and a fake Soniox socket (2026-12-27)
