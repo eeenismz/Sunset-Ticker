@@ -1,0 +1,40 @@
+// Stage 3: a 90 s drop with the real time limit. Trying stops after about 60 s and the phone says why. CHROME_FLAGS: translate-steps.js.
+const report = {};
+try {
+const ok = (name, cond, extra) => { report[name] = { pass: !!cond, ...(extra === undefined ? {} : { value: extra }) }; };
+const waitFor = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await fn(); if (v) return v; await T.sleep(50); } return null; };
+const el = (id) => doc('trPh').getElementById(id);
+const vis = (n) => !el('s-' + n).hidden;
+$('lap').src = '../src/view/?fakedb&translate';
+await T.sleep(1200);
+await T.pickPdf('wide60');
+const code = await waitFor(() => T.roomCode().length === 6 && T.roomCode());
+await $('lap').contentWindow.__relay.set(`rooms/${code}/translator`, { uid: 'trPh', name: 'iPhone' });
+localStorage.setItem('sunset-translator-pass', code + '|p1');
+T.openTranslator('trPh', '&translate&room=' + code);
+await T.sleep(700);
+const w = $('trPh').contentWindow;
+const { socks, key } = T.stubSoniox('trPh');
+key.resume = true;
+const sock = () => socks[socks.length - 1];
+const live = () => waitFor(() => vis('live') && /^Listening/.test(el('liveState').textContent) && sock().audio > 3000);
+await waitFor(() => el('startBtn').textContent === 'Start');
+el('startBtn').click(); await live();
+const good = key.answer;
+key.down = true; key.answer = () => { throw new TypeError('offline'); };
+const t0 = Date.now(); sock().drop();
+await waitFor(() => vis('stopped'), 75000);
+const s = Math.round((Date.now() - t0) / 1000);
+ok('gives up after about 60 s', s >= 57 && s <= 65, s);
+ok('says the internet was gone, and what to do', /too long\. Check Wi-Fi/.test(el('stopReason').textContent), el('stopReason').textContent);
+ok('the room knows it stopped', T.db().rooms[code].trStatus.state === 'stopped');
+await T.sleep(Math.max(0, 90000 - (Date.now() - t0)));
+key.down = false; key.answer = good;
+const n = socks.length; await T.sleep(3000);
+ok('back after 90 s: does not start by itself', vis('stopped') && socks.length === n);
+el('againBtn').click();
+ok('Start again works', await live());
+} catch (e) { report.EXCEPTION = { pass: false, value: String((e && e.stack) || e).slice(0, 500) }; }
+const all = Object.values(report);
+report.summary = { passed: all.filter((r) => r.pass).length, total: all.length };
+return report;

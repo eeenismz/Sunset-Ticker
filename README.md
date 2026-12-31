@@ -40,6 +40,23 @@ Without the config, the laptop still works keyboard-only.
   4 h browser cache overriding the `no-cache`. Check with `curl -sI …/remote/sw.js`: `cf-cache-status: DYNAMIC`.
 - Phone app features (install, wake lock, service worker) need HTTPS, so test on the deployed URL, not on MAMP over the LAN.
 
+## Live translation
+
+A second person speaks into their phone and the translated words appear under the slide. The ticker invites them (Translator button)
+and turns the captions on. `src/shared/flags.js` can hide all of it. `./build.sh --test` builds `dist-test/` for a separate test
+folder on the server (needs HTTPS for the microphone).
+
+One-time server setup, outside the web root so it can never be downloaded:
+1. `sudo mkdir /var/www/sunset-ticker-private`
+2. `sudo nano /var/www/sunset-ticker-private/config.php`: paste `docs/soniox-config.example.php`, fill in the key and a PIN (6+ characters).
+3. `sudo chown -R www-data:www-data /var/www/sunset-ticker-private && sudo chmod 700 /var/www/sunset-ticker-private`
+
+Church words: copy `docs/church-words.example.md` to `church-words.md` (not in git) and fill it in; `build.sh` adds them.
+
+Limits (top of `src/api/soniox-key.php`): 5 wrong PINs per address in 15 minutes, 10 keys per address in 10 minutes, 120 keys a day.
+Tests: `tests/key-endpoint.sh`, `tests/translator-endpoint.sh`, and in the browser `tests/translate-steps.js`, `reconnect*-steps.js`, `words-delay-steps.js`, `long-run-steps.js`, `caption-fit-steps.js`,
+`still-steps.js`, `m3x-still-steps.js`, `m2-edge-*-steps.js` and `m7-steps.js` (commands at the top of the files).
+
 ## Laptop keys
 
 | Key | Action |

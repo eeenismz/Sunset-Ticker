@@ -34,6 +34,18 @@
 - 2026-11-24 Phone Prev/Next is "option C" (Ee's pick from 3 product-designer mockups): a quiet outlined Prev square and a big gradient Next, so the button used ~95% of the time is obvious and a mis-tap on Prev is less likely.
 - 2026-11-25 The M1 test harness runs on `src/` with `?fakedb`, not on `dist/`, so tests never create rooms in the real Firebase database. Check `dist/` with a manual pass before deploying.
 
+- 2026-12-27 Live translation runs phone to Soniox directly (`stt-rt-v6`, `one_way`, SDK 2.7.2 from the CDN); the server only issues single-use temporary keys (60 s to start, 2 h session cap). The real key, PIN and counter are in a private folder outside the web root. The SDK's `PcmMicrophoneSource` (raw 16 kHz PCM, ~29 MB per 15 min) is used instead of its default recorder, because iPhone recordings can be MP4 and Soniox doesn't list MP4 as auto-detected.
+- 2026-12-27 Test copies are built with `./build.sh --test` into `dist-test/`: flag on, and its own cache and saved-room names. On the same domain, the test service worker would otherwise delete the live app's `sunset-remote-*` cache.
+- 2026-12-27 Phone wake lock is held whenever the app is open, not only while paired (Ee's request).
+- 2026-12-27 Caption design (Ee's choice from 3 concepts in design-system/captions.html): A, Horizon band. Solid night bar, always two lines, sunset line on top, Noto Sans Thai Looped 600 self-hosted. It covers the bottom of the slide (the slide is not shrunk), fades out smoothly after 8 s of silence and fades back in with the next words. Black screen hides it.
+- 2026-12-27 Translation keeps its PIN although the clicker has none: the page is public, anyone can pair a phone with their own laptop page, and each minute costs Soniox credit. Typed once per phone.
+- 2026-12-29 Captions get their own strip under a smaller slide (82% for a 16:9 slide on a 16:9 screen), replacing the Horizon band chosen on 2026-12-27: Ee does not want anything covering the slide. Only the ticker's switch changes the slide's size; pauses just fade the words.
+- 2026-12-29 The translator is a separate person on their own phone, invited by a QR the ticker shows on the laptop. The laptop checks the translator's sign-in with our server, because Firebase rules can't check a PIN.
+- 2026-12-29 Forgot PIN always makes a new PIN and sends it to the admin's Telegram; it never sends the current one (Ee, for better security).
+- 2026-12-31 Church words for the translation live in `church-words.md`, outside git (Ee's wish, public repo). `build.sh` turns them into `api/terms.php`, and only a phone that has signed in gets them.
+- 2026-12-31 Forgot PIN: the old PIN works until the new one is first used, so a stranger pressing the button can't lock the church out. That first use also ends every older translator sign-in.
+- 2026-12-31 The ticker's phone doesn't show "Reconnecting" when the translator's connection drops: a new status needs new Firebase rules. It shows "Translator: lost" after about 10 s without internet.
+
 ## Rejected Approaches
 - 2026-11-23 Firebase Hosting (spec's choice): dropped for the droplet, see Decisions.
 - 2026-11-23 Vite (mentioned in the spec as an option): rejected to keep the no-build, plain-JS stack.
@@ -71,3 +83,11 @@
 - 2026-11-25 A PDF.js 4.10 document opened with a shared `worker:` option can be destroyed without ending the worker, because PDF.js only ends workers it created itself. Bump `thumbRun` and drop cached page renders before calling `destroy()`, or the old thumbnail loop renders from a destroyed document.
 - 2026-11-25 `tests/run.sh` takes the test name and query as two separate arguments. A zsh loop with `set -- $t` doesn't split them, so call it once per case.
 - 2026-11-25 iOS saves the Home Screen icon when the shortcut is added. After changing apple-touch-icon, delete the shortcut and add it again to see the new one.
+- 2026-12-27 The Soniox SDK removes the `<end>` marker from `result` tokens and sends a separate `endpoint` event right after; use that event for sentence breaks.
+- 2026-12-27 Headless Chrome blocks AudioContext without a tap: run tests/translate-steps.js with `--autoplay-policy=no-user-gesture-required` plus the fake-mic flags, or no audio flows and the level meter stays at 0.
+- 2026-12-27 Running five or more browser suites at once can make M3 and M5 fail at the join step, because the phone frame gets a fixed 800 ms to load; run them two at a time.
+- 2026-12-29 Room code field: letter-spacing also adds space after the 6th digit, so the text was wider than the field and could scroll sideways, hiding digit 1 (seen on an iPhone, the scrolling reproduced in Chrome). The field is now 32px wider than the boxes.
+- 2026-12-29 The local test database (`?fakedb`) applies no security rules, so a missing permission never shows in the browser tests. Check every new read and write against `database.rules.json`, then on real Firebase.
+- 2026-12-29 Browser tests stall when the Mac sleeps with the lid closed: keep it on power and run `caffeinate -s -i` during long runs.
+- 2026-12-29 `tests/m3-harness.html` squeezes its frames to fit the window: set `style.flex = 'none'` on a frame before measuring sizes in it.
+- 2026-12-31 Soniox ends a session at `max_session_seconds` (private config.php), and the phone doesn't reconnect after that. Keep it longer than the longest service (now 3 hours, Soniox allows 5).

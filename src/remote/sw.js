@@ -13,6 +13,7 @@ const SHELL_PATHS = [
   '../shared/tokens.css?v=' + VERSION,
   '../shared/db.js?v=' + VERSION,
   '../shared/room.js?v=' + VERSION,
+  '../shared/flags.js?v=' + VERSION,
   '../shared/firebase-config.js?v=' + VERSION,
   '../assets/fonts/anton-latin-400.woff2',
   '../assets/icon.svg',

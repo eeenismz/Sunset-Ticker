@@ -3,6 +3,7 @@
 // The laptop owns the current page. The phone sends commands and shows what the laptop reports.
 import { connectRelay } from '../shared/db.js?v=__V__';
 import { prettyCode, deviceName, startHeartbeat, watchPeer, setDot } from '../shared/room.js?v=__V__';
+import { TRANSLATE } from '../shared/flags.js?v=__V__';
 
 const $ = (id) => document.getElementById(id);
 const SAVED_ROOM = 'sunset-room'; // remembered so the app can rejoin after a reload (auto-resume)
@@ -51,9 +52,9 @@ function setStatus(color) {
 }
 
 function show(screen) {
-  for (const id of ['joinScreen', 'showtimeScreen', 'wrapScreen', 'mainScreen', 'gridScreen']) $(id).hidden = id !== screen;
+  for (const id of ['joinScreen', 'showtimeScreen', 'wrapScreen', 'mainScreen', 'gridScreen', 'translatorScreen']) $(id).hidden = id !== screen;
   // The page grid scrolls inside the screen: only then is the layout capped to the viewport (see remote.css)
-  document.querySelector('.remote').classList.toggle('grid-open', screen === 'gridScreen');
+  document.querySelector('.remote').classList.toggle('grid-open', screen === 'gridScreen' || screen === 'translatorScreen');
 }
 
 function joinMessage(text, isError) {
@@ -320,7 +321,7 @@ function setImg(img, n) {
 
 // A thumbnail arrived or was removed: update wherever that page is on screen.
 function paintThumb(n) {
-  if (n === page) setImg($('nowImg'), n);
+  if (n === page) { setImg($('nowImg'), n); setImg($('trMockImg'), n); }
   if (n === page + 1) setImg($('nextImg'), n);
   const cell = cells.get(n);
   if (cell) setImg(cell.img, n);
@@ -332,8 +333,10 @@ function renderMain() {
   $('pageLabel').textContent = total ? 'Page ' + page + ' of ' + total : 'Waiting for slides…';
   $('nextPh').textContent = total && page >= total ? 'Last slide' : 'Loading…';
   $('prevBtn').disabled = page <= 1;
+  $('trPrevBtn').disabled = page <= 1; // the translator sheet has its own Prev / Next (same commands)
   $('nextBtn').disabled = !!total && page >= total;
   setImg($('nowImg'), page);
+  setImg($('trMockImg'), page); // the translator sheet's preview
   setImg($('nextImg'), page + 1);
   for (const [n, cell] of cells) cell.btn.classList.toggle('current', n === page);
   renderBlack();
@@ -353,6 +356,182 @@ function resetSlides() {
   renderMain();
   renderTimer();
 }
+
+// ---------- Translator sheet (feature flag, off by default) ----------
+// The translator joins from their own phone (src/translate/). This phone only invites them and watches:
+// Show translator QR, slide to confirm (or tap twice), then the laptop shows the code and the translator joins.
+// The laptop decides everything; this phone shows what the room says.
+const TR_SHOW_MS = 90 * 1000;      // same as the laptop's QR time (view.js INVITE_SHOW_MS)
+const TR_LIFE_MS = 5 * 60 * 1000;  // same as the code's life (view.js INVITE_LIFE_MS)
+const TR_ALT_LABEL = "Can't slide? Tap twice here";
+let trInvite = null;       // rooms/<code>/invite as the laptop wrote it, or null
+let trTranslator = null;   // rooms/<code>/translator, or null
+let trHb = 'grey';         // the translator's heartbeat colour (from watchPeer)
+let trPreview = false;     // the sheet shows the slide-to-confirm step
+let trSince = 0;           // when the current translator appeared (their first heartbeat needs a moment)
+let trWaitTimer = 0;       // waiting for the laptop to answer inviteShow
+let trStatus = '';         // what the translator's phone is doing: ready | live | still | stopped
+let captions = false;      // the laptop's caption strip (state.captions)
+let stopTrWatch = () => {};
+
+// Watch the invite, the translator and the translator's heartbeat for this room.
+function attachTranslator(c) {
+  stopTrWatch();
+  const offInvite = relay.on(`rooms/${c}/invite`, (v) => {
+    trInvite = v;
+    if (v && v.showing) { trPreview = false; clearTimeout(trWaitTimer); } // the code is up: the slide step is over
+    renderTranslator();
+  });
+  const offTr = relay.on(`rooms/${c}/translator`, (v) => {
+    if (v && (!trTranslator || trTranslator.uid !== v.uid)) trSince = Date.now();
+    trTranslator = v;
+    if (v) trPreview = false;
+    renderTranslator();
+  });
+  const stopHb = watchPeer(relay, `rooms/${c}/hb/translator`, (color) => { trHb = color; renderTranslator(); });
+  const offSt = relay.on(`rooms/${c}/trStatus`, (v) => { trStatus = v ? v.state : ''; renderTranslator(); });
+  stopTrWatch = () => { offInvite(); offTr(); offSt(); stopHb(); };
+}
+
+// Which panel the sheet shows. The room's state wins over this phone's own step.
+function trStateName() {
+  // Lost only after 10 s of silence (red), so a short network hiccup doesn't raise an alarm.
+  if (trTranslator) return trHb === 'red' && Date.now() - trSince > 10000 ? 'lost' : 'ready';
+  if (trInvite && trInvite.showing) return 'showing';
+  if (trPreview) return 'preview';
+  return 'none';
+}
+
+// While the translator is in: main button label, card title and card text for each thing their phone can be doing.
+const TR_DOING = {
+  ready: ['Translator: ready', 'Translator is ready', "Their phone is connected. They haven't started yet."],
+  live: ['Translator: live', 'Translator is live', 'They are speaking into their phone.'],
+  still: ['Still speaking?', 'Still speaking?', 'No words for 5 minutes, so their phone is asking. It stops after a minute unless they keep listening.'],
+  stopped: ['Translator: stopped', 'Translation stopped', 'It stopped on their phone. They can start it again there.'],
+};
+// Only touch the text when it changes: this runs twice a second, and a screen reader would repeat it.
+function setText(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
+
+// Paints the sheet and the Translator button label.
+function renderTranslator() {
+  const st = trStateName();
+  const panels = { none: 'trNone', preview: 'trPreview', showing: 'trShowing', ready: 'trReady', lost: 'trLost' };
+  for (const name of Object.keys(panels)) $(panels[name]).hidden = name !== st;
+  $('trRemoveRow').hidden = !(st === 'ready' || st === 'lost');
+  const doing = TR_DOING[trStatus] || TR_DOING.ready;
+  const label = st === 'ready' ? doing[0] : st === 'lost' ? 'Translator: lost' : 'Translator';
+  setText('translatorBtn', label + (captions ? '\nCaptions on' : trStatus === 'live' && st === 'ready' ? '\nCaptions off' : ''));
+  $('translatorBtn').classList.toggle('bad', st === 'lost' || (st === 'ready' && trStatus === 'stopped'));
+  setText('trReadyTitle', doing[1]);
+  setText('trReadyText', doing[2]);
+  $('trReadyCard').classList.toggle('bad', trStatus === 'stopped');
+  $('trCaptions').hidden = st === 'preview' || st === 'showing';
+  $('trCaptions').setAttribute('aria-checked', String(captions));
+  setText('trCaptionsNote', captions ? 'On. The slide is smaller to make room.' : 'Off. The slide uses the full screen.');
+  renderTrLeft();
+}
+
+// "1:12 left": the laptop shows the code for 90 s from when the invite was made (expiresAt minus 5 min).
+function renderTrLeft() {
+  if (!trInvite || !trInvite.showing || typeof trInvite.expiresAt !== 'number') return;
+  const shownUntil = trInvite.expiresAt - TR_LIFE_MS + TR_SHOW_MS;
+  const s = Math.max(0, Math.ceil((shownUntil - (Date.now() + serverOffsetMs)) / 1000));
+  $('trLeft').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left. Ask your translator to scan it.';
+}
+
+// Slide to show: the thumb is dragged to 90% of the track. A short drag does nothing. Enter or Space on the
+// thumb also confirms. The two-tap button is the single-pointer alternative (WCAG 2.5.7).
+const trSlider = $('trSlider');
+const trThumb = $('trThumb');
+let trDragX = null;
+const trTrack = () => trSlider.clientWidth - trThumb.offsetWidth - 8;
+const trSetThumb = (px) => { trThumb.style.transform = `translateX(${px}px)`; };
+function trResetSlider() {
+  trSlider.classList.remove('done', 'drag');
+  $('trSliderText').textContent = 'Slide to show on screen';
+  trSetThumb(0);
+}
+function trConfirm() {
+  if (trSlider.classList.contains('done')) return;
+  trSlider.classList.add('done');
+  trSlider.classList.remove('drag');
+  trSetThumb(trTrack());
+  $('trSliderText').textContent = 'Shown on screen';
+  sendCommand({ type: 'inviteShow' });
+  trPreview = true; // stays on the preview until the laptop answers with the code
+  clearTimeout(trWaitTimer);
+  trWaitTimer = setTimeout(trResetSlider, 6000); // no answer (laptop offline): let them slide again
+}
+trThumb.addEventListener('pointerdown', (e) => {
+  if (trSlider.classList.contains('done')) return;
+  trDragX = e.clientX;
+  trSlider.classList.add('drag');
+  try { trThumb.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer (tests): fine */ }
+});
+trThumb.addEventListener('pointermove', (e) => {
+  if (trDragX !== null) trSetThumb(Math.max(0, Math.min(trTrack(), e.clientX - trDragX)));
+});
+function trDragEnd(e) {
+  if (trDragX === null) return;
+  const moved = e.clientX - trDragX;
+  trDragX = null;
+  if (e.type === 'pointerup' && moved >= trTrack() * 0.9) trConfirm();
+  else { trSlider.classList.remove('drag'); trSetThumb(0); }
+}
+trThumb.addEventListener('pointerup', trDragEnd);
+trThumb.addEventListener('pointercancel', trDragEnd);
+trThumb.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trConfirm(); }
+});
+let trTapArmed = 0;
+$('trAltBtn').addEventListener('click', () => {
+  if (trSlider.classList.contains('done')) return;
+  if (trTapArmed) { // second tap within 3 s
+    clearTimeout(trTapArmed);
+    trTapArmed = 0;
+    $('trAltBtn').textContent = TR_ALT_LABEL;
+    trConfirm();
+    return;
+  }
+  $('trAltBtn').textContent = 'Tap again to show the code';
+  trTapArmed = setTimeout(() => { trTapArmed = 0; $('trAltBtn').textContent = TR_ALT_LABEL; }, 3000);
+});
+
+$('translatorBtn').addEventListener('click', () => {
+  if (!code) return; // the session ended
+  trPreview = false;
+  trResetSlider();
+  $('trRemoveConfirm').hidden = true;
+  show('translatorScreen');
+  renderTranslator();
+});
+$('trBackBtn').addEventListener('click', () => {
+  trPreview = false;
+  $('trRemoveConfirm').hidden = true;
+  show('mainScreen');
+});
+$('trShowBtn').addEventListener('click', () => {
+  trPreview = true;
+  trResetSlider();
+  renderTranslator();
+});
+$('trHideBtn').addEventListener('click', () => {
+  trPreview = false;
+  sendCommand({ type: 'inviteHide' });
+  renderTranslator();
+});
+$('trRemoveBtn').addEventListener('click', () => { $('trRemoveConfirm').hidden = false; });
+$('trRemoveNo').addEventListener('click', () => { $('trRemoveConfirm').hidden = true; });
+$('trRemoveYes').addEventListener('click', () => {
+  $('trRemoveConfirm').hidden = true;
+  sendCommand({ type: 'removeTranslator' });
+});
+// Sends the value it wants, so a repeated tap can't switch back by mistake. The laptop's answer (state) moves the switch.
+$('trCaptions').addEventListener('click', () => sendCommand({ type: 'captions', on: !captions }));
+$('trPrevBtn').addEventListener('click', () => nav('prev'));
+$('trNextBtn').addEventListener('click', () => nav('next'));
+if (TRANSLATE) $('translatorBtn').hidden = false;
+if (TRANSLATE) $('lastRow').classList.remove('one');
 
 // ---------- Joining ----------
 // resuming = true when rejoining a saved room after a reload: skip the Showtime moment.
@@ -431,8 +610,8 @@ async function join(c, resuming) {
 // Subscribe to everything the phone needs from the room. Runs on join and again on every return to the
 // app: iOS can drop the listeners while the app sleeps, so the old ones are dropped first.
 function attach(c) {
-  stopHeartbeat(); stopPeer(); stopMeta(); stopState(); stopTimer(); stopOffset(); stopThumbs();
-  if (!timerTick) timerTick = setInterval(renderTimer, 500);
+  stopHeartbeat(); stopPeer(); stopMeta(); stopState(); stopTimer(); stopOffset(); stopThumbs(); stopTrWatch();
+  if (!timerTick) timerTick = setInterval(() => { renderTimer(); if (TRANSLATE) renderTranslator(); }, 500);
   stopHeartbeat = startHeartbeat(relay, `rooms/${c}/hb/remote`); // beats at once, then every 2 s
   stopPeer = watchPeer(relay, `rooms/${c}/hb/laptop`, setStatus);
   stopMeta = relay.on(`rooms/${c}/meta`, (meta) => {
@@ -444,7 +623,9 @@ function attach(c) {
   stopState = relay.on(`rooms/${c}/state`, (s) => {
     page = s && s.page ? s.page : 1;
     black = !!(s && s.black);
+    captions = !!(s && s.captions);
     renderMain();
+    if (TRANSLATE) renderTranslator();
   });
   stopTimer = relay.on(`rooms/${c}/timer`, (t) => {
     timerStartAt = t && typeof t.startAt === 'number' ? t.startAt : null;
@@ -455,13 +636,15 @@ function attach(c) {
     added: (key, url) => { thumbs.set(Number(key), url); paintThumb(Number(key)); },
     removed: (key) => { thumbs.delete(Number(key)); paintThumb(Number(key)); },
   });
+  if (TRANSLATE) attachTranslator(c);
 }
 
 // Back to the join screen, with an optional message explaining why.
 // wrapUp = true shows "That's a wrap" instead (the laptop ended the session).
 function leave(message, wrapUp = false) {
   endDrag();
-  releaseAwake();
+  stopTrWatch(); stopTrWatch = () => {};
+  trInvite = null; trTranslator = null; trPreview = false; trHb = 'grey'; trStatus = ''; captions = false;
   stopHeartbeat(); stopPeer(); stopMeta();
   stopHeartbeat = stopPeer = stopMeta = () => {};
   clearInterval(timerTick); timerTick = null;
@@ -479,33 +662,30 @@ function forgetRoom() {
   try { localStorage.removeItem(SAVED_ROOM); } catch (err) { /* ignore */ }
 }
 
-// ---------- Wake lock: the screen stays on while paired ----------
+// ---------- Wake lock: the screen stays on whenever the app is open ----------
 // iOS drops the lock whenever the app goes to the background, so it is asked for again on every return.
-// Unsupported, refused (Low Power Mode) or failed: stay silent, the app works without it.
+// iOS can refuse it (Low Power Mode, or no tap yet after opening the app): a small note shows, and every tap tries again.
 let wakeLock = null;
 let wakeRequesting = false;
 async function keepAwake() {
-  if (!code || wakeLock || wakeRequesting || document.visibilityState !== 'visible') return;
-  if (!('wakeLock' in navigator)) return;
+  if (wakeLock || wakeRequesting || document.visibilityState !== 'visible') return;
+  if (!('wakeLock' in navigator)) { $('awakeNote').hidden = false; return; }
   wakeRequesting = true;
   try {
     const lock = await navigator.wakeLock.request('screen');
     wakeLock = lock;
+    $('awakeNote').hidden = true;
     lock.addEventListener('release', () => {
       if (wakeLock === lock) wakeLock = null;
-      setTimeout(keepAwake, 1000); // the system let go: ask again (keepAwake checks the page is visible and paired)
+      setTimeout(keepAwake, 1000); // the system let go: ask again (keepAwake checks the page is visible)
     });
   } catch (err) {
-    /* refused or unavailable: nothing to show */
+    $('awakeNote').hidden = false;
   } finally {
     wakeRequesting = false;
   }
 }
-function releaseAwake() {
-  const lock = wakeLock;
-  wakeLock = null;
-  if (lock) lock.release().catch(() => {});
-}
+document.addEventListener('pointerup', keepAwake);
 
 // ---------- Return to the app (after the background, the lock screen, or a reload) ----------
 // The room code is saved, so the phone rejoins without a rescan and lands on the laptop's current page
@@ -524,6 +704,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------- Start ----------
 setStatus('grey');
 show('joinScreen');
+keepAwake();
 
 (async () => {
   try {

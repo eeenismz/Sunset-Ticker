@@ -26,6 +26,41 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 
 ## In Progress
 
+### Waiting for Ee
+- [ ] Upload everything in `dist/` to `/apps/sunset-ticker/`, then type the PIN once on the translator's phone
+- [ ] Rehearsal with the real app before a Sunday: laptop, ticker's phone, translator's phone, real speech, internet off for 10 s, phone locked once. Say if the translation is too slow
+- [ ] See usage in the Soniox Japan project; when it works, delete `config-us.php` on the server
+- [ ] Private config.php: telegram_bot_token and telegram_chat_id, then try Forgot PIN once
+- [ ] Soniox: set a monthly spending limit
+- [ ] App Check: make the reCAPTCHA Enterprise key, register the web app in Firebase, send the site key. Then Claude adds the code, the numbers are watched for 1 or 2 Sundays, and only then Enforce
+
+### Live translation captions (on `main`, switched on since 2026-12-31)
+- [x] Stage 1 code: key endpoint (PIN + rate limit), Translate panel on the phone (Thai/English, mic picker, active mic, level meter), test build `./build.sh --test`; endpoint 15/15, panel 31/31 with a fake mic and a fake Soniox socket (2026-12-27)
+- [x] Real iPhone 15 Pro Max (iOS 27), browser tab, built-in mic, real Soniox: English to Thai works (2026-12-29)
+- [x] Real iPhone, browser tab: Thai to English works too (2026-12-29)
+- [x] Room code digits no longer slide out of their boxes on iPhone: fixed and tested in desktop Chrome (tests/code-field-steps.js), on `main` and pushed, `dist/` built. Not yet uploaded or seen on the iPhone (2026-12-29)
+- [x] Live database rules checked with a throwaway room: 10/10, no `caption` entry yet (2026-12-29)
+- [x] New design approved by Ee, replaces the Horizon band over the slide (design-system/captions-v2.html): captions get their own strip under a smaller slide, a second person translates on their own phone, bigger ticker QR (2026-12-29)
+
+#### Stage 2, three milestones (Ee's OK needed before each one)
+- [x] **Milestone 1: the translator can join.** Bigger ticker QR titled "Control the slides"; translator QR beside the slide, shown from the ticker's phone (preview, slide to confirm, Hide, Remove, 90 s limit); translator page with PIN and Forgot PIN (new PIN to Ee's Telegram); PIN service; database rules written. Browser tests 243/243, server tests 80/80, real PIN service end to end 11/11, all local (2026-12-29)
+- [x] **Milestone 2: captions on the laptop.** Strip under the slide (82% slide on 16:9), on/off from the ticker's phone, words fade after 8 s of silence, black screen hides all; translator's ready, live and stopped screens; caption font served from our own server. Tested on this Mac with a made-up Soniox: captions 66/66, slide never covered on 16:9 and 4:3 36/36, edge cases 46/46, all older tests pass. Not yet tried on real Firebase or an iPhone (2026-12-29)
+- [x] **Milestone 3: safety and test build.** "Still speaking?" after 5 minutes without recognised words (60 s countdown, Keep listening, then stop and say why); lost and stopped shown in red on the ticker's phone; "Laptop not answering" on the translator's phone. Full run on this Mac: browser 436/436, server 80/80; tech review without blockers; `dist-test/` built. Not yet tried on real Firebase, real Telegram or an iPhone (2026-12-29)
+- [x] New database rules pasted (Ee) and checked on real Firebase: rules 51/51, whole flow with the test build and three separate browser profiles 24/24 (Soniox made up) (2026-12-29)
+- [x] Test copy on the real iPhone (Chrome on iOS, Thai to English): joins, captions on, works; average delay 4.3 s, slow but acceptable (Ee, 2026-12-29)
+- [x] Speed test in the test build: Normal / Faster (Soniox low-delay settings) on the translator's Ready screen, typical and slowest delay after Stop, captions sent up to 8 times a second instead of 4; `soniox_region` in the server config for the Japan servers (US until set). Speed checks 8/8, key endpoint 18/18, older tests pass (2026-12-29)
+- [x] Japan region approved and project made (Ee, 2026-12-30)
+
+#### Stage 3, three milestones (Ee's OK needed before each one)
+- [x] **Milestone 1: automatic reconnect and clear messages.** A dropped connection repairs itself (same Soniox session for about 20 s, then a new one, up to about 60 s of trying); "Tap to continue" after a phone lock or call when the phone gives no sound; clear reasons when it stops. Tested on this Mac with a made-up Soniox: drops of 5, 30 and 90 s, lock, Stop while reconnecting 28/28; three bugs found by QA fixed, with tests 6/6; older translator tests pass. Not yet tried on a real iPhone (2026-12-30)
+- [x] Milestone 2, church words: `church-words.md` (not in git) goes into the build and reaches the phone together with the Soniox key; 73 words drafted by Claude, sent for the spoken language only. Browser 12/12, key endpoint 24/24 (2026-12-30)
+- [x] Security review of the public repo: no keys, tokens, PINs or server address in any commit (2026-12-30)
+- [x] Security, PIN: the old PIN works until the new one is first used; that first use also ends every older translator sign-in. Server tests 69/69 (2026-12-30)
+- [x] Milestone 3, Claude's part: 15-minute run on this Mac with a made-up Soniox 13/13 (276 sentences, three drops repaired, no slowdown, steady memory); tech review without blockers for merging with the flag off, its findings fixed after that run and covered by the other tests; new dist-test/ (2026-12-30)
+- [x] Going live: Normal speed kept and the choice removed, translation switched on, merged to main, `dist/` built. Ee accepts it without the 15-minute iPhone run. Browser 480/480, server 94/94 with a made-up Soniox (2026-12-31)
+- [ ] After the rehearsal: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
+- [x] Phone screen stays awake whenever the app is open (not only while paired), asks again on every tap, shows a note if iOS refuses (2026-12-27)
+
 ## Pending
 
 ### M1 ✅ (2026-11-23) — Laptop renders a local PDF full screen, keyboard only (no Firebase)

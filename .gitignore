@@ -3,8 +3,13 @@
 *.sqlite
 *.db
 /dist
+/dist-test
 .DS_Store
 /marketing/raw
 tests/out-*.json
 tests/*.png
 /src/shared/firebase-config.js
+# church words, and the server's private settings if a copy ever lands here
+/church-words.md
+/src/api/terms.php
+config.php

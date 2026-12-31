@@ -62,12 +62,20 @@
       <div class="art" aria-hidden="true">
         <i class="stars"></i><svg class="sun"><use href="#sunart"/></svg><i class="floor"></i><svg class="palm l"><use href="#palm"/></svg><svg class="palm r"><use href="#palm"/></svg>
       </div>
-      <!-- Pairing card: placeholder until a PDF is picked, then QR, code and waiting status -->
+      <!-- Pairing card: says who it is for. Placeholder QR until a PDF is picked, then QR, code and waiting status -->
       <div class="pair">
+        <div class="job ctl">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 9l-3 3 3 3M14 9l3 3-3 3"/></svg>
+          <div>
+            <h2 class="job-title">Control the slides</h2>
+            <small>For the person changing slides</small>
+          </div>
+        </div>
         <div id="qr" class="qr empty">Pick a PDF and your QR code appears here</div>
-        <div class="label">Room code</div>
-        <div id="roomCode" class="code empty">--- ---</div>
-        <p id="pairHow" class="how" hidden>Scan with the iPhone Camera, or type the code in the Sunset Ticker app.</p>
+        <div class="code-row">
+          <span class="label">Room<br>code</span>
+          <div id="roomCode" class="code empty">--- ---</div>
+        </div>
         <div id="pairStatus" class="status-line" hidden><span class="dot grey pulse"></span><span id="pairStatusText">Waiting for your phone</span></div>
       </div>
     </section>
@@ -78,6 +86,18 @@
     <div id="slide"></div>
     <!-- Laser pointer from the phone (M4): red dot, placed over the slide canvas -->
     <div id="laser" hidden></div>
+    <!-- Translator sign-in column (flag on, while the ticker's code is up): beside the slide, never over it -->
+    <aside id="invite" class="invite" aria-label="Translator sign-in" hidden>
+      <div class="job tr">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0M12 18v3M8 21h8"/></svg>
+        <div><b>Translator sign-in</b><small>For the translator only</small></div>
+      </div>
+      <div id="inviteQr" class="invite-qr"></div>
+      <p class="no-scan">Everyone else:<br>no need to scan</p>
+    </aside>
+    <!-- Translated captions (flag on, switched on by the ticker): their own strip under the slide, never over it.
+         Finished words are white, words still being worked out are lilac. -->
+    <div id="caption" class="caption" hidden><div id="captionBox" class="caption-box"><p><span id="captionText"></span><i id="captionLive"></i></p></div></div>
     <!-- Shown only while not full screen: how to go full screen + the slide keys -->
     <p id="hint">
       <span>Click or press <kbd>F</kbd> for full screen</span>

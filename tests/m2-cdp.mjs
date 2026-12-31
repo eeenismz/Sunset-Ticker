@@ -11,7 +11,7 @@ const [url, scriptFile, w = '1400', h = '900'] = process.argv.slice(2);
 const port = 9300 + Math.floor(Math.random() * 500);
 const profile = mkdtempSync(join(tmpdir(), 'st-m2-'));
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${w},${h}`, 'about:blank'],
+  ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${w},${h}`, ...(process.env.CHROME_FLAGS || '').split(' ').filter(Boolean), 'about:blank'],
   { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let targets;
@@ -37,7 +37,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, device
 await send('Page.navigate', { url });
 await sleep(2500);
 const body = readFileSync(scriptFile, 'utf8');
-const res = await send('Runtime.evaluate', { expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true, timeout: 120000 });
+const res = await send('Runtime.evaluate', { expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true, timeout: +(process.env.TIMEOUT || 120000) });
 console.log(JSON.stringify(res.result.exceptionDetails ? { EXC: res.result.exceptionDetails.exception?.description } : res.result.result.value, null, 1));
 if (process.env.SHOT) { // optional: SHOT=/path/file.png saves a screenshot taken after the script
   const shot = await send('Page.captureScreenshot', { format: 'png' });

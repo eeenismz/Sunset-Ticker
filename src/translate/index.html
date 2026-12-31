@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Opened from the laptop's translator QR in Safari. viewport-fit=cover + safe-area padding keep content clear of the notch and home bar.
+       No pinch zoom. Inputs are 16px or more so iOS doesn't zoom in when they are tapped. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0a0720">
+  <title>Sunset Ticker translator</title>
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../shared/tokens.css?v=__V__">
+  <link rel="stylesheet" href="translate.css?v=__V__">
+  <script type="module" src="translate-page.js?v=__V__"></script>
+</head>
+<body>
+  <!-- Top bar: connection dot and text, room on the right -->
+  <header class="topbar">
+    <div class="status">
+      <div id="dot" class="dot grey"></div>
+      <span id="statusText">Not joined yet</span>
+    </div>
+    <span id="roomLabel"></span>
+  </header>
+
+  <main class="tr-main">
+    <!-- Translation is off for this build -->
+    <section id="s-unavailable" class="screen" hidden>
+      <h1 id="h-unavailable" class="display" tabindex="-1">Not <span class="grad-text">available</span></h1>
+      <p class="note">Translation isn't available on this page. Ask the ticker person.</p>
+    </section>
+
+    <!-- Scanned the code: join or not -->
+    <section id="s-join" class="screen" hidden>
+      <div class="job tr">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0M12 18v3M8 21h8"/></svg>
+        <div><b>Translator sign-in</b><small>For the translator only</small></div>
+      </div>
+      <h1 id="h-join" class="display" tabindex="-1">You're joining as the <span class="grad-text">translator</span></h1>
+      <p class="note">You will speak into this phone and the words appear on the screen.</p>
+      <div class="actions">
+        <button id="joinBtn" type="button" class="btn">Join as translator</button>
+        <button id="notMeBtn" type="button" class="btn quiet">Not me</button>
+      </div>
+    </section>
+
+    <!-- Translation PIN (not asked again when this phone remembers it) -->
+    <section id="s-pin" class="screen" hidden>
+      <h1 id="h-pin" class="display" tabindex="-1">Translation <span class="grad-text">PIN</span></h1>
+      <p class="note">Type the translation PIN. This phone remembers it.</p>
+      <form id="pinForm" class="pin-form">
+        <label class="sr" for="pinInput">Translation PIN</label>
+        <input id="pinInput" class="pin-input" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="saveBtn" type="submit" class="btn" disabled>Save PIN</button>
+      </form>
+      <p id="pinMsg" class="msg" role="status"></p>
+      <button id="forgotBtn" type="button" class="btn quiet">Forgot PIN?</button>
+    </section>
+
+    <!-- Joined, waiting for the laptop to answer -->
+    <section id="s-checking" class="screen" hidden>
+      <h1 id="h-checking" class="display" tabindex="-1">Checking <span class="grad-text">your place</span></h1>
+      <p class="note">The laptop checks your PIN and the code. This takes a moment.</p>
+    </section>
+
+    <!-- The translator is in. The "captions on the screen" card and the mic picker repeat on three screens;
+         translate-page.js fills every copy at once (.cap-title, .cap-note, .mic-select). -->
+    <!-- Ready: pick the language, then Start -->
+    <section id="s-ready" class="screen tight" hidden>
+      <h1 id="h-ready" class="display" tabindex="-1">I will <span class="grad-text">speak</span></h1>
+      <div class="pick" role="group" aria-label="Language you will speak">
+        <button id="pickTh" type="button" aria-pressed="false">Thai<small>screen shows English</small></button>
+        <button id="pickEn" type="button" aria-pressed="false">English<small>screen shows Thai</small></button>
+      </div>
+      <div class="on-screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 14h12M8 21h8"/></svg><div><b class="cap-title"></b><small class="cap-note"></small></div></div>
+      <label class="mic">Mic <select class="mic-select"><option value="">Automatic</option></select></label>
+      <p id="readyNote" class="note small" role="status"></p>
+      <button id="startBtn" type="button" class="btn big push" disabled>Loading&hellip;</button>
+    </section>
+
+    <!-- Live: readable at a glance. The words themselves are on the laptop screen -->
+    <section id="s-live" class="screen tight" hidden>
+      <h1 id="h-live" class="way" tabindex="-1">Thai to English</h1>
+      <p id="liveState" class="state" role="status">Starting the microphone&hellip;</p>
+      <div id="vu" class="vu" aria-hidden="true"></div>
+      <p id="heard" class="heard"></p>
+      <button id="wakeBtn" type="button" class="btn big push" hidden>Tap to continue</button>
+      <p id="liveNote" class="note small" role="status"></p>
+      <div class="on-screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 14h12M8 21h8"/></svg><div><b class="cap-title"></b><small class="cap-note"></small></div></div>
+      <p class="latest" aria-label="Latest translation"><span id="latest"></span></p>
+      <label class="mic">Mic <select class="mic-select"><option value="">Automatic</option></select></label>
+      <button id="stopBtn" type="button" class="btn big stopper push">Stop</button>
+    </section>
+
+    <!-- No words for 5 minutes: only this phone asks. New words, or one tap, keep it going -->
+    <section id="s-still" class="screen tight" role="alertdialog" aria-labelledby="h-still" aria-describedby="stillNote" hidden>
+      <h1 id="h-still" class="display ask" tabindex="-1">Still <span class="grad-text">speaking?</span></h1>
+      <div id="stillCount" class="count" aria-hidden="true">60</div>
+      <p id="stillNote" class="note ask">No words for 5 minutes. Translation stops when this reaches 0.</p>
+      <button id="keepBtn" type="button" class="btn big push">Keep listening</button>
+      <button id="stopNowBtn" type="button" class="btn big stopper">Stop now</button>
+    </section>
+
+    <!-- Stopped by a problem: what happened, what to do, and one button -->
+    <section id="s-stopped" class="screen tight" hidden>
+      <h1 id="h-stopped" class="display" tabindex="-1">Translation <span class="grad-text">stopped</span></h1>
+      <div class="card bad" role="alert"><span id="stopReason"></span></div>
+      <p class="way"></p>
+      <div class="on-screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 14h12M8 21h8"/></svg><div><b class="cap-title"></b><small class="cap-note"></small></div></div>
+      <label class="mic">Mic <select class="mic-select"><option value="">Automatic</option></select></label>
+      <button id="againBtn" type="button" class="btn big push">Start again</button>
+      <button id="changeBtn" type="button" class="btn quiet">Change language</button>
+    </section>
+
+    <section id="s-expired" class="screen" hidden>
+      <h1 id="h-expired" class="display" tabindex="-1">This code has <span class="grad-text">expired</span></h1>
+      <p class="note">Ask the ticker person to show a new translator code.</p>
+    </section>
+
+    <section id="s-taken" class="screen" hidden>
+      <h1 id="h-taken" class="display" tabindex="-1">Place <span class="grad-text">taken</span></h1>
+      <p class="note">Someone else is already the translator. Ask the ticker person.</p>
+    </section>
+
+    <section id="s-refused" class="screen" hidden>
+      <h1 id="h-refused" class="display" tabindex="-1">Not <span class="grad-text">accepted</span></h1>
+      <p class="note">The laptop could not accept this sign-in.</p>
+      <button id="refusedBtn" type="button" class="btn">Try again</button>
+    </section>
+
+    <section id="s-removed" class="screen" hidden>
+      <h1 id="h-removed" class="display" tabindex="-1">You were <span class="grad-text">removed</span></h1>
+      <p class="note">The ticker person removed you as the translator. You can close this page.</p>
+    </section>
+
+    <section id="s-ended" class="screen" hidden>
+      <h1 id="h-ended" class="display" tabindex="-1">The session <span class="grad-text">ended</span></h1>
+      <p class="note">The laptop ended the session. You can close this page.</p>
+    </section>
+
+    <section id="s-noconn" class="screen" hidden>
+      <h1 id="h-noconn" class="display" tabindex="-1">No <span class="grad-text">connection</span></h1>
+      <p class="note">Check your internet, then try again.</p>
+      <button id="retryBtn" type="button" class="btn">Try again</button>
+    </section>
+
+    <section id="s-notme" class="screen" hidden>
+      <h1 id="h-notme" class="display" tabindex="-1">Not <span class="grad-text">you</span>?</h1>
+      <p class="note">No problem. This code is only for the translator. You can close this page.</p>
+    </section>
+  </main>
+</body>
+</html>
