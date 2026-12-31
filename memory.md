@@ -42,6 +42,9 @@
 - 2026-12-29 Captions get their own strip under a smaller slide (82% for a 16:9 slide on a 16:9 screen), replacing the Horizon band chosen on 2026-12-27: Ee does not want anything covering the slide. Only the ticker's switch changes the slide's size; pauses just fade the words.
 - 2026-12-29 The translator is a separate person on their own phone, invited by a QR the ticker shows on the laptop. The laptop checks the translator's sign-in with our server, because Firebase rules can't check a PIN.
 - 2026-12-29 Forgot PIN always makes a new PIN and sends it to the admin's Telegram; it never sends the current one (Ee, for better security).
+- 2026-12-31 Church words for the translation live in `church-words.md`, outside git (Ee's wish, public repo). `build.sh` turns them into `api/terms.php`, and only a phone that has signed in gets them.
+- 2026-12-31 Forgot PIN: the old PIN works until the new one is first used, so a stranger pressing the button can't lock the church out. That first use also ends every older translator sign-in.
+- 2026-12-31 The ticker's phone doesn't show "Reconnecting" when the translator's connection drops: a new status needs new Firebase rules. It shows "Translator: lost" after about 10 s without internet.
 
 ## Rejected Approaches
 - 2026-11-23 Firebase Hosting (spec's choice): dropped for the droplet, see Decisions.
@@ -87,3 +90,4 @@
 - 2026-12-29 The local test database (`?fakedb`) applies no security rules, so a missing permission never shows in the browser tests. Check every new read and write against `database.rules.json`, then on real Firebase.
 - 2026-12-29 Browser tests stall when the Mac sleeps with the lid closed: keep it on power and run `caffeinate -s -i` during long runs.
 - 2026-12-29 `tests/m3-harness.html` squeezes its frames to fit the window: set `style.flex = 'none'` on a frame before measuring sizes in it.
+- 2026-12-31 Soniox ends a session at `max_session_seconds` (private config.php), and the phone doesn't reconnect after that. Keep it longer than the longest service (now 3 hours, Soniox allows 5).
