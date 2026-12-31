@@ -59,15 +59,18 @@ export function renderPage(pdf, num, boxW, boxH) {
     // Make the leftover space (box - slide) an even number of pixels, so the
     // black bars on each side are whole pixels and slide edges stay crisp.
     const snap = (px, box) => ((box - px) % 2 ? px - 1 : px);
-    const cssW = snap(Math.floor(base.width * fit), Math.floor(boxW));
-    const cssH = snap(Math.floor(base.height * fit), Math.floor(boxH));
-    const viewport = page.getViewport({ scale: fit * dpr }); // pixels to draw; CSS size differs by at most 1px
+    // + 0.01: a slide that fills the box can come out as 1919.9999, which must count as 1920.
+    const cssW = snap(Math.floor(base.width * fit + 0.01), Math.floor(boxW));
+    const cssH = snap(Math.floor(base.height * fit + 0.01), Math.floor(boxH));
 
     const canvas = document.createElement('canvas');
-    canvas.width = Math.floor(viewport.width);
-    canvas.height = Math.floor(viewport.height);
+    // Exactly the size on screen, so the browser never stretches it (that would blur the text).
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
     canvas.style.width = cssW + 'px';
     canvas.style.height = cssH + 'px';
+    // Large enough to cover the whole canvas, so no edge pixel stays empty.
+    const viewport = page.getViewport({ scale: Math.max(canvas.width / base.width, canvas.height / base.height) });
     job.canvas = canvas;
 
     job.task = page.render({ canvasContext: canvas.getContext('2d'), viewport });
