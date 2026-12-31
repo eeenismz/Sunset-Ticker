@@ -6,7 +6,7 @@ const NEW_TEXT_AFTER_MS = 8000; // the same pause after which the laptop fades t
 // Soniox's own starting point for low delay (docs: endpoint detection). Sentences are closed sooner, which may cost
 // some accuracy and split long sentences.
 const FASTER = { endpoint_latency_adjustment_level: 2, endpoint_sensitivity: 0.3, max_endpoint_delay_ms: 1500 };
-const WORDS_MAX = 5000;         // characters of church words sent along; Soniox refuses the start above roughly 10,000
+const WORDS_MAX = 7000;         // also in tools/church-words.php: characters of church words sent along; Soniox refuses the start above roughly 10,000
 const GIVE_UP_MS = 60 * 1000;   // a dropped connection is tried again for this long, then translation stops
 const STEADY_TICKS = 10;       // seconds without a new drop before a repaired connection counts as fine again
 const BUFFER_CHUNKS = 250;      // sound kept for a new session: 10 s (chunks of 40 ms). More would only show old words late

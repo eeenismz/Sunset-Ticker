@@ -54,7 +54,7 @@ const c = sock().config;
 ok("Faster: Soniox's low-delay settings are sent", c.endpoint_latency_adjustment_level === 2 && c.endpoint_sensitivity === 0.3 && c.max_endpoint_delay_ms === 1500);
 ok('Japan key: the Japan server is used', /\/\/stt-rt\.jp\.soniox\.com/.test(sock().url), sock().url);
 ok('church words: the spoken language first, only the right ones', c.context.terms.slice(0, 3).join() === 'มหาสนิท,มาระโก,คำ0' && c.context.translation_terms[0].source === 'มหาสนิท' && c.context.translation_terms[0].target === 'Communion');
-ok('church words: a long list is cut', JSON.stringify(c.context).length < 6000 && c.context.terms.length > 50, JSON.stringify(c.context).length);
+ok('church words: a long list is cut', JSON.stringify(c.context).length < 8000 && c.context.terms.length > 50, JSON.stringify(c.context).length);
 el('stopBtn').click();
 await ready();
 ok('nothing measured: plain Stopped', el('readyNote').textContent === 'Stopped.', el('readyNote').textContent);

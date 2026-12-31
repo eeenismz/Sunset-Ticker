@@ -1,6 +1,7 @@
 <?php
 // Used by build.sh: turns the tables in church-words.md into a PHP file for the server.
 // php tools/church-words.php church-words.md dist/api/terms.php
+const WORDS_MAX = 7000; // same as in src/translate/listen.js: characters sent to Soniox per spoken language
 [, $from, $to] = $argv;
 $words = [];
 $seen = [];
@@ -21,4 +22,14 @@ foreach (file($from, FILE_IGNORE_NEW_LINES) as $i => $line) {
 }
 if (!$words) { fwrite(STDERR, "$from has no words\n"); exit(1); }
 file_put_contents($to, "<?php\n// Made by build.sh from church-words.md. Don't edit here.\nreturn " . var_export($words, true) . ";\n");
+// Count like churchContext() in listen.js does, and say so when the phone would leave words out.
+foreach (['th' => 'Thai', 'en' => 'English'] as $spoken => $name) {
+    $size = 0;
+    foreach ($words as $w) {
+        if (isset($w[2]) && $w[2] !== $spoken) continue;
+        [$source, $target] = $spoken === 'th' ? [$w[0], $w[1]] : [$w[1], $w[0]];
+        $size += mb_strlen(json_encode(['source' => $source, 'target' => $target], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) + mb_strlen($source) + 3;
+        if ($size > WORDS_MAX) { echo "WARNING: list too long. When $name is spoken, everything from \"$w[0]\" on is left out\n"; break; }
+    }
+}
 echo count($words) . " church words added\n";
