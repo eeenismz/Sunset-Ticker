@@ -1,12 +1,16 @@
 # Sunset Ticker
 
 A church laptop shows a PDF full screen; an iPhone PWA controls it as a clicker, through Firebase Realtime Database.
+A second phone can translate the speaker live, with captions under the slide (Thai and English, through Soniox).
 
 - **Laptop:** open `/view/` in Chrome or Edge, pick the PDF, scan the QR (or type the 6-digit code) on the phone.
   A loading screen covers the few seconds while the PDF opens and the room is set up. Its tips live in the
   `TIPS` list at the top of `src/view/view.js`.
 - **Phone:** `/remote/`, added to the Home Screen. Next/prev, swipe, thumbnail grid (tap to jump),
   laser pointer (press and hold on the slide, then drag), black screen, count-up timer (starts on the first Next).
+- **Joining:** scan the QR, or type the 6-digit code with the app's own number buttons.
+- **Translator:** `/translate/`, opened from the QR that the ticker shows on the laptop. Needs the PIN.
+- **Sharp slides:** export the PDF at 1920x1080 or larger. Slides saved as smaller pictures look soft in full screen.
 - One phone at a time. A second phone sees "In use by <device>". Press **R** on the laptop to release it.
 - The PDF never leaves the laptop. Only low-res page thumbnails go through the relay and are deleted when the session ends or after 2 hours idle.
 
@@ -19,8 +23,8 @@ Full spec: `Sunset Ticker v1 Spec.md`. Tasks: `todo.md`.
 - Local test without Firebase: add `?fakedb` to the `src/` URLs (laptop and phone in the same browser). Never shipped in `dist/`.
 - Automated tests (all on `src/` with the local stand-in, so they never touch the real Firebase):
   - Laptop viewer: `tests/run.sh <name> "<query>"`, e.g. `tests/run.sh wide "pdf=wide60&w=1280&h=720"`.
-  - Laptop + phone: `tests/m3-steps.js`, `m4-steps.js`, `m5-steps.js` and `m6-steps.js` (picking a new PDF)
-    run with `tests/m2-cdp.mjs` on Node 24.
+  - Laptop + phone: `tests/m3-steps.js`, `m4-steps.js`, `m5-steps.js`, `m6-steps.js` (picking a new PDF),
+    `keypad-steps.js` (join screen) and `slide-size-steps.js` (sharpness) run with `tests/m2-cdp.mjs` on Node 24.
   - Tests don't check `dist/`: open it once on MAMP before uploading.
 - Hosting: the droplet at estains-tech.com/apps/sunset-ticker/ (upload `dist/`).
 

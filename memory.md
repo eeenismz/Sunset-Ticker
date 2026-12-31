@@ -45,6 +45,8 @@
 - 2026-12-31 Church words for the translation live in `church-words.md`, outside git (Ee's wish, public repo). `build.sh` turns them into `api/terms.php`, and only a phone that has signed in gets them.
 - 2026-12-31 Forgot PIN: the old PIN works until the new one is first used, so a stranger pressing the button can't lock the church out. That first use also ends every older translator sign-in.
 - 2026-12-31 The ticker's phone doesn't show "Reconnecting" when the translator's connection drops: a new status needs new Firebase rules. It shows "Translator: lost" after about 10 s without internet.
+- 2026-12-31 Live translation went live with Soniox's Normal setting. The Faster choice was removed; if Normal feels too slow, its settings are in git before `0b478c3` (`FASTER` in `src/translate/listen.js`).
+- 2026-12-31 The join screen uses its own number buttons instead of the phone's keyboard, which covered part of the screen. The translator's PIN screen keeps the keyboard, because a PIN can contain letters.
 
 ## Rejected Approaches
 - 2026-11-23 Firebase Hosting (spec's choice): dropped for the droplet, see Decisions.
@@ -86,8 +88,10 @@
 - 2026-12-27 The Soniox SDK removes the `<end>` marker from `result` tokens and sends a separate `endpoint` event right after; use that event for sentence breaks.
 - 2026-12-27 Headless Chrome blocks AudioContext without a tap: run tests/translate-steps.js with `--autoplay-policy=no-user-gesture-required` plus the fake-mic flags, or no audio flows and the level meter stays at 0.
 - 2026-12-27 Running five or more browser suites at once can make M3 and M5 fail at the join step, because the phone frame gets a fixed 800 ms to load; run them two at a time.
-- 2026-12-29 Room code field: letter-spacing also adds space after the 6th digit, so the text was wider than the field and could scroll sideways, hiding digit 1 (seen on an iPhone, the scrolling reproduced in Chrome). The field is now 32px wider than the boxes.
+- 2026-12-29 Room code field: letter-spacing also adds space after the 6th digit, so the text was wider than the field and could scroll sideways, hiding digit 1 (seen on an iPhone, the scrolling reproduced in Chrome). First fixed with a wider field; since 2026-12-31 each digit sits in its own box and the real field is invisible.
 - 2026-12-29 The local test database (`?fakedb`) applies no security rules, so a missing permission never shows in the browser tests. Check every new read and write against `database.rules.json`, then on real Firebase.
 - 2026-12-29 Browser tests stall when the Mac sleeps with the lid closed: keep it on power and run `caffeinate -s -i` during long runs.
 - 2026-12-29 `tests/m3-harness.html` squeezes its frames to fit the window: set `style.flex = 'none'` on a frame before measuring sizes in it.
 - 2026-12-31 Soniox ends a session at `max_session_seconds` (private config.php), and the phone doesn't reconnect after that. Keep it longer than the longest service (now 3 hours, Soniox allows 5).
+- 2026-12-31 Blurry slides usually come from the PDF: church-slide exported every slide as a 1280x720 picture, stretched 1.5 times in full screen. Check the picture size inside the PDF first.
+- 2026-12-31 A slide width can come out as 1919.9999, and rounding down made it 2 px short and soft in full screen. The canvas must have exactly as many pixels as it takes on screen (tests/slide-size-steps.js).
