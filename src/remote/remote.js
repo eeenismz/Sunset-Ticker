@@ -61,19 +61,52 @@ function joinMessage(text, isError) {
   const el = $('joinMsg');
   el.textContent = text;
   el.classList.toggle('error', !!isError);
+  $('joinHelper').hidden = !!text; // the message takes its place, above the boxes
 }
 
 // ---------- Code input ----------
 const input = $('codeInput');
-input.addEventListener('input', () => {
-  input.value = input.value.replace(/\D/g, '').slice(0, 6); // digits only
-  $('joinBtn').disabled = input.value.length !== 6;
-  if (input.value.length) joinMessage('');
+const boxes = document.querySelectorAll('.digits .cell');
+function setCode(text) {
+  input.value = text.replace(/\D/g, '').slice(0, 6); // digits only
+  const n = input.value.length;
+  $('joinBtn').disabled = n !== 6 || joining;
+  $('clearBtn').disabled = $('deleteBtn').disabled = n === 0;
+  boxes.forEach((box, i) => {
+    box.textContent = input.value[i] || '';
+    box.classList.toggle('next', i === n); // where the next digit goes
+  });
+}
+// The same, for changes made by the person: an old message goes away and screen readers hear the digits.
+function typeCode(text) {
+  setCode(text);
+  joinMessage('');
+  $('codeSay').textContent = input.value ? input.value.split('').join(' ') : 'Empty';
+}
+input.addEventListener('input', () => typeCode(input.value));
+$('keypad').addEventListener('click', (e) => {
+  const key = e.target.closest('button');
+  if (!key || joining) return;
+  if (key.dataset.digit) typeCode(input.value + key.dataset.digit);
+  else typeCode(key.id === 'clearBtn' ? '' : input.value.slice(0, -1));
+  // A button that just turned off drops the keyboard focus: hand it on.
+  if (key.disabled) $('keypad').querySelector('button').focus({ preventScroll: true });
 });
+// A real keyboard works too, without selecting the field first.
+document.addEventListener('keydown', (e) => {
+  if ($('joinScreen').hidden || joining || e.target === input || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^[0-9]$/.test(e.key)) typeCode(input.value + e.key);
+  else if (e.key === 'Backspace') typeCode(input.value.slice(0, -1));
+});
+document.addEventListener('paste', (e) => {
+  if ($('joinScreen').hidden || joining || e.target === input) return;
+  typeCode(e.clipboardData.getData('text'));
+});
+setCode('');
 
 $('joinForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  if (input.value.length === 6) join(input.value, false);
+  if (input.value.length === 6 && !joining) join(input.value, false);
 });
 
 $('letsGoBtn').addEventListener('click', () => {
@@ -84,7 +117,6 @@ $('letsGoBtn').addEventListener('click', () => {
 // After "That's a wrap": back to the code entry, ready for the next session's code.
 $('wrapAgainBtn').addEventListener('click', () => {
   show('joinScreen');
-  input.focus();
 });
 
 $('disconnectBtn').addEventListener('click', () => {
@@ -595,7 +627,7 @@ async function join(c, resuming) {
   try { localStorage.setItem(SAVED_ROOM, c); } catch (err) { /* private mode */ }
   $('roomLabel').textContent = 'Room ' + prettyCode(c);
   joinMessage('');
-  input.value = '';
+  setCode('');
   attach(c);
   keepAwake();
 

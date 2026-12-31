@@ -260,8 +260,9 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 /* ---------- Join ---------- */
 .join-art {
   position: relative;
-  flex: none;
-  height: clamp(150px, 28vh, 240px);
+  flex: 1 1 0;             /* takes the space that is left, so the number buttons fit without scrolling */
+  min-height: 64px;
+  max-height: 300px;
   margin: 0 -16px;         /* full width, edge to edge */
   overflow: hidden;
 }
@@ -283,7 +284,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
   display: flex;
   flex-direction: column;
   gap: 14px;
-  flex: 1;
+  flex: none;
 }
 .join-title { font-size: 52px; margin-top: -6px; }
 .helper { margin: 0; color: var(--text-soft); font-size: 16px; line-height: 1.45; }
@@ -293,7 +294,6 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 .digits {
   --cell: clamp(40px, 11.8vw, 46px);
   --gap: 8px;
-  --pitch: calc(var(--cell) + var(--gap));
   position: relative;
   display: flex;
   gap: var(--gap);
@@ -310,29 +310,56 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
   border-radius: 12px;
   background: var(--night-2);
   border: 2px solid rgba(255, 244, 240, .28);
+  display: grid;
+  place-items: center;
+  font: 400 38px/1 var(--font-display);
 }
-/* The one real input, laid over the boxes. Its digits are drawn at the same pitch as the boxes. */
+.cell.next { border-color: var(--teal); box-shadow: 0 0 12px rgba(94, 234, 212, .35); }
+/* The one real input, invisible over the boxes: it holds the code for real keyboards and screen readers. */
 .code-input {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: calc(100% + 32px);   /* room for the space after digit 6, or the phone scrolls digit 1 out of view */
+  inset: 0;
+  width: 100%;
   height: 100%;
-  margin: 0;
-  padding: 0 0 0 calc((var(--cell) - .48em) / 2);   /* first digit centred in box 1 */
   border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: 38px;
-  letter-spacing: calc(var(--pitch) - .48em);       /* next digit lands in next box */
-  caret-color: var(--teal);
-  outline: none;
-  -webkit-appearance: none;
-  appearance: none;
+  opacity: 0;
+  font-size: 16px;
+  pointer-events: none;   /* a tap on the boxes does nothing; the number buttons do the typing */
 }
-.code-input::placeholder { color: transparent; }
+
+/* Number buttons, in place of the phone's keyboard */
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(46px, 7.4vh, 64px);
+  height: clamp(46px, 7.4dvh, 64px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--night-2);
+  color: var(--text);
+  font: 400 28px/1 var(--font-display);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.key.word { background: transparent; color: var(--text-soft); font: 600 17px/1 var(--font-body); }
+.key:active { background: var(--teal); color: var(--ink); }
+.key:focus-visible { outline: none; box-shadow: var(--focus); }
+.key:disabled { background: transparent; color: var(--text-dim); opacity: .5; cursor: default; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Only true for the installed app: in a normal browser the camera scan opens this very page */
+.join-foot { display: none; }
+@media (display-mode: standalone) { .join-foot { display: block; } }
+@media (max-height: 700px) {
+  .join-title { font-size: 38px; }
+  .join-title br { display: none; }
+  .join-title .outline-text { margin-left: 10px; }
+  .join-body, .join-form { gap: 10px; }
+  .digits { margin: 2px auto; }
+  #joinScreen { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
 
 .join-msg { margin: 0; font-size: 16px; text-align: center; }
 .join-msg:empty { display: none; }

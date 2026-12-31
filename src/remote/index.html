@@ -60,17 +60,33 @@
       </div>
       <div class="join-body">
         <h2 class="display join-title"><span class="tilt grad-text">Join the</span><br><span class="tilt outline-text">room</span></h2>
-        <p class="helper">Type the 6-digit code shown on the laptop.</p>
+        <p id="joinHelper" class="helper">Enter the 6-digit code shown on the laptop.</p>
+        <p id="joinMsg" class="join-msg" role="status"></p>
         <form id="joinForm" class="join-form">
-          <!-- Six decorative boxes; the single real input sits on top of them and carries the digits -->
+          <!-- Six boxes show the digits; the single real input lies invisible on top of them and holds the code.
+               inputmode="none": the number buttons below are used, so the phone's own keyboard never opens. -->
           <div class="digits">
             <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
-            <input id="codeInput" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="6-digit room code">
+            <input id="codeInput" class="code-input" inputmode="none" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="6-digit room code">
           </div>
+          <div id="keypad" class="keypad" role="group" aria-label="Number buttons">
+            <button type="button" class="key" data-digit="1">1</button>
+            <button type="button" class="key" data-digit="2">2</button>
+            <button type="button" class="key" data-digit="3">3</button>
+            <button type="button" class="key" data-digit="4">4</button>
+            <button type="button" class="key" data-digit="5">5</button>
+            <button type="button" class="key" data-digit="6">6</button>
+            <button type="button" class="key" data-digit="7">7</button>
+            <button type="button" class="key" data-digit="8">8</button>
+            <button type="button" class="key" data-digit="9">9</button>
+            <button type="button" class="key word" id="clearBtn">Clear</button>
+            <button type="button" class="key" data-digit="0">0</button>
+            <button type="button" class="key word" id="deleteBtn" aria-label="Delete last digit"><svg viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h18a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H10L2 12z"/><path d="M15 8.5l7 7M22 8.5l-7 7"/></svg></button>
+          </div>
+          <p id="codeSay" class="sr-only" role="status"></p>
           <button id="joinBtn" class="btn join-btn" type="submit" disabled>Join</button>
         </form>
-        <p id="joinMsg" class="join-msg" role="status"></p>
-        <p class="foot">Camera scan opens Safari, not this app, so the code is the way in.</p>
+        <p class="foot join-foot">Camera scan opens Safari, not this app, so the code is the way in.</p>
       </div>
     </section>
 

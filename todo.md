@@ -28,6 +28,8 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 
 ### Waiting for Ee
 - [x] `dist/` uploaded to `/apps/sunset-ticker/`: live files match the build (v=20261231125329), server code answers, private files not readable from the web (2026-12-31)
+- [ ] Upload the new `dist/` (v=20261231164108): number buttons on "Join the room" and sharper slides. Then try the buttons on the iPhone
+- [ ] church-slide: export slides at 1920x1080 (prompt given 2026-12-31); until then the slides stay a little soft, because its PDFs hold 1280x720 pictures
 - [ ] Type the PIN once on the translator's phone in the real app
 - [ ] Cloudflare: check the Cache Rule that bypasses `/apps/sunset-ticker/remote/sw.js` (on 2026-12-31 it was cached for 4 hours, so later updates could reach the ticker's phone late)
 - [ ] Rehearsal with the real app before a Sunday: laptop, ticker's phone, translator's phone, real speech, internet off for 10 s, phone locked once. Say if the translation is too slow
@@ -35,6 +37,10 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 - [ ] Private config.php: telegram_bot_token and telegram_chat_id, then try Forgot PIN once
 - [ ] Soniox: set a monthly spending limit
 - [ ] App Check: make the reCAPTCHA Enterprise key, register the web app in Firebase, send the site key. Then Claude adds the code, the numbers are watched for 1 or 2 Sundays, and only then Enforce
+
+### Small fixes (2026-12-31)
+- [x] Join the room: own number buttons with Clear and delete instead of the phone's keyboard, each digit centred in its box, fits iPhone sizes from 375x553; tests/keypad-steps.js 30/30 in desktop Chrome
+- [x] Slides drawn at exactly their size on screen, full screen filled to the last pixel; tests/slide-size-steps.js 12/12
 
 ### Live translation captions (on `main`, switched on since 2026-12-31)
 - [x] Stage 1 code: key endpoint (PIN + rate limit), Translate panel on the phone (Thai/English, mic picker, active mic, level meter), test build `./build.sh --test`; endpoint 15/15, panel 31/31 with a fake mic and a fake Soniox socket (2026-12-27)
