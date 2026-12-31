@@ -57,6 +57,7 @@
 - 2026-11-24 Full screen on/off from the phone: dropped (Ee). Browsers only enter full screen after a click or key press on the laptop itself, so the phone could only ever exit it; F / click on the laptop is enough.
 
 - 2026-11-25 Clean-up: removed tests/m2-harness.html (unreferenced; tests/m3-harness.html covers the same laptop + phone setup and the M3–M5 suites run on it). Recover with `git show <commit>^:tests/m2-harness.html` if a pairing-only harness is needed.
+- 2026-12-31 Clean-up: removed the merged branch `feature/live-captions` and an unused test file. The PIN check inside `src/api/soniox-key.php` is unused too (the app signs in through `translator.php`); left in place until the App Check work, because its server tests change with it.
 
 ## Gotchas
 - 2026-11-23 iOS Camera opens a scanned QR link in Safari, not in the installed Home Screen PWA (separate storage). The PWA needs its own way in: typing the 6-digit code (and optionally an in-app scanner). BarcodeDetector doesn't exist on iPhone.

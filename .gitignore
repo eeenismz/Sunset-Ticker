@@ -4,6 +4,7 @@
 *.db
 /dist
 /dist-test
+/_to_delete
 .DS_Store
 /marketing/raw
 tests/out-*.json
