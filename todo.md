@@ -27,7 +27,9 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 ## In Progress
 
 ### Waiting for Ee
-- [ ] Upload everything in `dist/` to `/apps/sunset-ticker/`, then type the PIN once on the translator's phone
+- [x] `dist/` uploaded to `/apps/sunset-ticker/`: live files match the build (v=20261231125329), server code answers, private files not readable from the web (2026-12-31)
+- [ ] Type the PIN once on the translator's phone in the real app
+- [ ] Cloudflare: check the Cache Rule that bypasses `/apps/sunset-ticker/remote/sw.js` (on 2026-12-31 it was cached for 4 hours, so later updates could reach the ticker's phone late)
 - [ ] Rehearsal with the real app before a Sunday: laptop, ticker's phone, translator's phone, real speech, internet off for 10 s, phone locked once. Say if the translation is too slow
 - [ ] See usage in the Soniox Japan project; when it works, delete `config-us.php` on the server
 - [ ] Private config.php: telegram_bot_token and telegram_chat_id, then try Forgot PIN once
