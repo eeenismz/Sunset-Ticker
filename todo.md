@@ -41,7 +41,7 @@ iPhone, one session
 - [ ] External mic, changing slides while translating, translator page left untouched longer than Auto-Lock
 
 Reading and security
-- [ ] Read through `church-words.md`: Communion (พิธีมหาสนิท) and Lord (องค์พระผู้เป็นเจ้า) first, then add missing words
+- [x] Church word list read, extended with more Bible books (Ee) and checked (Claude): 114 words, all fit, in the newest dist-test/ (2026-12-31)
 - [ ] App Check: make the reCAPTCHA Enterprise key, register the web app in Firebase, send the site key. Then Claude adds the code to the live app and the test copy, both are uploaded, the numbers are watched for 1 or 2 Sundays, and only then Enforce
 
 ### Live translation captions (branch `feature/live-captions`, flag off by default)
