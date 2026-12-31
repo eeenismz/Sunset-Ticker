@@ -28,7 +28,8 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 
 ### Waiting for Ee
 - [x] `dist/` uploaded to `/apps/sunset-ticker/`: live files match the build (v=20261231125329), server code answers, private files not readable from the web (2026-12-31)
-- [ ] Upload the new `dist/` (v=20261231164108): number buttons on "Join the room" and sharper slides. Then try the buttons on the iPhone
+- [x] New `dist/` uploaded (v=20261231164108): number buttons on "Join the room" and sharper slides, live files match the build, pushed to GitHub (2026-12-31)
+- [ ] Try the number buttons on the iPhone: keyboard stays closed, Clear, wrong code, right code
 - [ ] church-slide: export slides at 1920x1080 (prompt given 2026-12-31); until then the slides stay a little soft, because its PDFs hold 1280x720 pictures
 - [ ] Type the PIN once on the translator's phone in the real app
 - [ ] Cloudflare: check the Cache Rule that bypasses `/apps/sunset-ticker/remote/sw.js` (on 2026-12-31 it was cached for 4 hours, so later updates could reach the ticker's phone late)
