@@ -26,25 +26,15 @@ Linear: Sunset Ticker (https://linear.app/estains/project/sunset-ticker-376333b6
 
 ## In Progress
 
-### Waiting for Ee (one list, collected 2026-12-30)
-Server
-- [ ] Upload everything in `dist-test/` to `/apps/sunset-ticker-test/`
-- [ ] Private config.php: the Japan key together with `soniox_region` => 'jp' (after the upload; keep the US key safe)
-- [ ] Private config.php: `max_session_seconds` => 10800 (3 hours; with 7200 translation stops after 2)
+### Waiting for Ee
+- [ ] Upload everything in `dist/` to `/apps/sunset-ticker/`, then type the PIN once on the translator's phone
+- [ ] Rehearsal with the real app before a Sunday: laptop, ticker's phone, translator's phone, real speech, internet off for 10 s, phone locked once. Say if the translation is too slow
+- [ ] See usage in the Soniox Japan project; when it works, delete `config-us.php` on the server
 - [ ] Private config.php: telegram_bot_token and telegram_chat_id, then try Forgot PIN once
 - [ ] Soniox: set a monthly spending limit
+- [ ] App Check: make the reCAPTCHA Enterprise key, register the web app in Firebase, send the site key. Then Claude adds the code, the numbers are watched for 1 or 2 Sundays, and only then Enforce
 
-iPhone, one session
-- [ ] Speak Thai for a minute with Faster: keep Faster or go back to Normal (Claude then removes the choice, which ends Milestone 2)
-- [ ] While live: internet off for about 10 s and 30 s, then lock the phone once
-- [ ] 15 minutes of real translation (Milestone 3)
-- [ ] External mic, changing slides while translating, translator page left untouched longer than Auto-Lock
-
-Reading and security
-- [x] Church word list read, extended with more Bible books (Ee) and checked (Claude): 114 words, all fit, in the newest dist-test/ (2026-12-31)
-- [ ] App Check: make the reCAPTCHA Enterprise key, register the web app in Firebase, send the site key. Then Claude adds the code to the live app and the test copy, both are uploaded, the numbers are watched for 1 or 2 Sundays, and only then Enforce
-
-### Live translation captions (branch `feature/live-captions`, flag off by default)
+### Live translation captions (on `main`, switched on since 2026-12-31)
 - [x] Stage 1 code: key endpoint (PIN + rate limit), Translate panel on the phone (Thai/English, mic picker, active mic, level meter), test build `./build.sh --test`; endpoint 15/15, panel 31/31 with a fake mic and a fake Soniox socket (2026-12-27)
 - [x] Real iPhone 15 Pro Max (iOS 27), browser tab, built-in mic, real Soniox: English to Thai works (2026-12-29)
 - [x] Real iPhone, browser tab: Thai to English works too (2026-12-29)
@@ -67,9 +57,8 @@ Reading and security
 - [x] Security review of the public repo: no keys, tokens, PINs or server address in any commit (2026-12-30)
 - [x] Security, PIN: the old PIN works until the new one is first used; that first use also ends every older translator sign-in. Server tests 69/69 (2026-12-30)
 - [x] Milestone 3, Claude's part: 15-minute run on this Mac with a made-up Soniox 13/13 (276 sentences, three drops repaired, no slowdown, steady memory); tech review without blockers for merging with the flag off, its findings fixed after that run and covered by the other tests; new dist-test/ (2026-12-30)
-- [ ] Milestone 3, Ee's part: 15 minutes on the iPhone with the real Soniox (see Waiting for Ee)
-- [ ] Going live: merge to main and switch translation on (separate OK from Ee)
-- [ ] After testing: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
+- [x] Going live: Normal speed kept and the choice removed, translation switched on, merged to main, `dist/` built. Ee accepts it without the 15-minute iPhone run. Browser 480/480, server 94/94 with a made-up Soniox (2026-12-31)
+- [ ] After the rehearsal: delete `/apps/sunset-ticker-test/` on the server and the TEST icon on the phone
 - [x] Phone screen stays awake whenever the app is open (not only while paired), asks again on every tap, shows a note if iOS refuses (2026-12-27)
 
 ## Pending

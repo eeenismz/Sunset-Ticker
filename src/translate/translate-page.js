@@ -3,7 +3,7 @@
 // This page has no slide controls. The laptop decides who gets in; this page shows what the room says.
 import { connectRelay } from '../shared/db.js?v=__V__';
 import { deviceName, prettyCode, startHeartbeat, watchPeer } from '../shared/room.js?v=__V__';
-import { TRANSLATE, SPEED_TEST } from '../shared/flags.js?v=__V__';
+import { TRANSLATE } from '../shared/flags.js?v=__V__';
 import * as listen from './listen.js?v=__V__';
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +11,6 @@ const SAVED_PIN = 'sunset-translator-pin';    // the translation PIN, kept on th
 const SAVED_ROOM = 'sunset-translator-room';  // the room this phone was the translator for
 const SAVED_PASS = 'sunset-translator-pass';  // "<room>|<pass>": proves to the server that the PIN was typed (12 h)
 const SAVED_LANG = 'sunset-translator-lang';  // the language spoken last time: th or en
-const SAVED_SPEED = 'sunset-translator-speed'; // speed test only: 'faster' or empty
 const SAVED_MIC = 'sunset-translator-mic';    // the microphone picked last time
 const JOIN_TIMEOUT_MS = 60 * 1000;            // no answer from the laptop in this time: no connection screen
 const NET_MSG = "No connection. Check your internet and try again.";
@@ -331,16 +330,6 @@ for (const [id, l] of [['pickTh', 'th'], ['pickEn', 'en']]) {
   $(id).addEventListener('click', () => { lang = l; store.set(SAVED_LANG, l); renderLang(); });
 }
 
-// Speed test (test build only): the same text in both modes shows whether Faster is worth it.
-const isFaster = () => SPEED_TEST && store.get(SAVED_SPEED) === 'faster';
-function renderSpeed() {
-  $('speed').hidden = !SPEED_TEST;
-  $('speedNormal').setAttribute('aria-pressed', String(!isFaster()));
-  $('speedFaster').setAttribute('aria-pressed', String(isFaster()));
-}
-$('speedNormal').addEventListener('click', () => { store.set(SAVED_SPEED, ''); renderSpeed(); });
-$('speedFaster').addEventListener('click', () => { store.set(SAVED_SPEED, 'faster'); renderSpeed(); });
-
 async function renderMics() {
   const mics = await listen.listMics();
   const want = store.get(SAVED_MIC);
@@ -377,7 +366,6 @@ async function loadTranslator() {
 
 function showReady(note) {
   renderLang();
-  renderSpeed();
   renderMics();
   showScreen('ready');
   renderOnScreen();
@@ -434,7 +422,6 @@ function startListening() {
     from: lang,
     to: LANGS[lang].to,
     micId: store.get(SAVED_MIC),
-    faster: isFaster(),
     giveUpMs: timing().giveUpMs,
     getKey,
     on: {
@@ -505,8 +492,7 @@ function onEnd(reason) {
   if (!inRoom()) return;
   if (reason) { showStopped(reason); return; }
   const d = listen.delayStats();
-  const mode = SPEED_TEST ? (isFaster() ? 'Faster: ' : 'Normal: ') : '';
-  showReady(d ? `Stopped. ${mode}typical delay ${d.typical.toFixed(1)} s, slowest ${d.slowest.toFixed(1)} s, ${d.count} sentence${d.count === 1 ? '' : 's'}.` : 'Stopped.');
+  showReady(d ? `Stopped. Typical delay ${d.typical.toFixed(1)} s, slowest ${d.slowest.toFixed(1)} s, ${d.count} sentence${d.count === 1 ? '' : 's'}.` : 'Stopped.');
 }
 
 function liveState(text, warn) {

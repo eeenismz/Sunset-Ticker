@@ -182,7 +182,6 @@ body {
   text-transform: uppercase;
   cursor: pointer;
 }
-.pick.speed button { min-height: 48px; font-size: 18px; }
 .pick button small { display: block; margin-top: 4px; font: 400 14px var(--font-body); text-transform: none; }
 .pick button[aria-pressed="true"] { border-color: var(--teal); background: #06262b; color: var(--text); }
 .pick button:focus-visible { outline: none; box-shadow: var(--focus); }

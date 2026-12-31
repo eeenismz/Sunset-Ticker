@@ -140,8 +140,7 @@ el('stopBtn').click();
 ok('Stop goes back to Ready', await waitFor(() => vis('ready')));
 ok('Stop: ready status', room(code).trStatus?.state === 'ready');
 { const b = sock().audio; await T.sleep(300); ok('no audio after Stop', sock().audio === b); }
-ok('delay is reported after Stop', /typical delay \d+\.\d s, slowest \d+\.\d s, \d+ sentence/.test(el('readyNote').textContent), el('readyNote').textContent);
-ok('no speed choice outside the speed test', el('speed').hidden && !('endpoint_sensitivity' in JSON.parse(JSON.stringify(sock().config))));
+ok('delay is reported after Stop', /Typical delay \d+\.\d s, slowest \d+\.\d s, \d+ sentence/.test(el('readyNote').textContent), el('readyNote').textContent);
 tick('trCaptions').click();
 ok('captions off: the strip leaves', await waitFor(() => lap('caption').hidden));
 ok('captions off: slide is full size again', await waitFor(() => canvas().height === full.h && canvas().width === full.w));

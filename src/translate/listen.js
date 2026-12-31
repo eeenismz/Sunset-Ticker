@@ -3,9 +3,6 @@
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/@soniox/client@2.7.2/dist/index.mjs';
 const MODEL = 'stt-rt-v6';
 const NEW_TEXT_AFTER_MS = 8000; // the same pause after which the laptop fades the words: start a fresh caption
-// Soniox's own starting point for low delay (docs: endpoint detection). Sentences are closed sooner, which may cost
-// some accuracy and split long sentences.
-const FASTER = { endpoint_latency_adjustment_level: 2, endpoint_sensitivity: 0.3, max_endpoint_delay_ms: 1500 };
 const WORDS_MAX = 7000;         // also in tools/church-words.php: characters of church words sent along; Soniox refuses the start above roughly 10,000
 const GIVE_UP_MS = 60 * 1000;   // a dropped connection is tried again for this long, then translation stops
 const STEADY_TICKS = 10;       // seconds without a new drop before a repaired connection counts as fine again
@@ -103,7 +100,7 @@ export async function setMic(id) {
 
 // ---------- Start / stop ----------
 // Call this right inside a tap: iOS only starts audio from one.
-//   from, to: 'th' | 'en'    micId: '' = automatic    faster: true = Soniox's low-delay settings
+//   from, to: 'th' | 'en'    micId: '' = automatic
 //   giveUpMs: tests only
 //   getKey: () => Promise<{api_key, region, terms}>, rejects with {code}
 //   on.live()                connected, listening
@@ -116,7 +113,7 @@ export async function setMic(id) {
 //   on.needTap(yes)          the phone gives no sound (it was locked, or a call came in): call wake() from a tap / fine again
 //   on.end(reason)           over: '' after stop(), otherwise what went wrong
 // Returns true when the session is starting.
-export function start({ from, to, micId, faster, giveUpMs, getKey, on }) {
+export function start({ from, to, micId, giveUpMs, getKey, on }) {
   if (session || !sdk) return false;
   delays = [];
   const s = {
@@ -143,7 +140,6 @@ export function start({ from, to, micId, faster, giveUpMs, getKey, on }) {
     enable_language_identification: true,
     enable_endpoint_detection: true,
     translation: { type: 'one_way', target_language: to },
-    ...(faster ? FASTER : {}),
     context: churchContext(s.terms, from),
   });
   s.rec = client.realtime.record({
